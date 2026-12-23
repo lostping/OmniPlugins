@@ -221,7 +221,7 @@ pub fn read_disks() -> anyhow::Result<Vec<Disk>> {
 /// Uses `statvfs` so that blocks reserved for root count neither as used nor as available,
 /// which gives the same numbers as `df`. Keeps the `sysinfo` values if the call fails.
 #[cfg(unix)]
-#[allow(clippy::unnecessary_cast)] // statvfs field types differ between Unix systems
+#[allow(clippy::unnecessary_cast, clippy::cast_lossless)] // statvfs field types differ between Unix systems
 fn refine_with_statvfs(mut disk: Disk) -> Disk {
     let Ok(st) = nix::sys::statvfs::statvfs(disk.mount.as_str()) else {
         return disk;
