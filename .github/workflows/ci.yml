@@ -35,7 +35,8 @@ jobs:
           - { name: Linux ARM64, os: ubuntu-24.04-arm, rust: stable }
           - { name: Windows x64, os: windows-2025, rust: stable }
           - { name: Windows ARM64, os: windows-11-arm, rust: stable }
-          - { name: macOS ARM64, os: macos-15, rust: stable }
+          # paused: GitHub has too few macOS ARM64 runners, the jobs are cancelled before they start
+          # - { name: macOS ARM64, os: macos-15, rust: stable }
           - { name: macOS Intel, os: macos-15-intel, rust: stable }
           # rust-version in Cargo.toml
           - { name: Minimum Rust 1.95, os: ubuntu-24.04, rust: "1.95" }

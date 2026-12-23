@@ -23,7 +23,7 @@ Security release: the results of a security review of the source code.
 
 - **check_cluster:** `--api-password-file` reads the API password from a file.
 - Packages can be built for ARM64 and macOS (`xtask dist --target`, `packaging/build-linux.sh`
-  on ARM64).
+  on ARM64). The macOS package is released only for x64 for now; ARM64 will follow.
 
 ### Fixed
 

@@ -7,7 +7,7 @@ All packages end up in `dist/`, each with a `.sha256` file.
 | Package | Content | Built with |
 |---|---|---|
 | `omniplugins-<version>-windows-x64.zip` | the 9 checks for Windows (all but check_journal) | `cargo run -p xtask -- dist` on Windows |
-| `omniplugins-<version>-macos-arm64.tar.gz` | the 5 cross-platform checks | `cargo run -p xtask -- dist` on macOS |
+| `omniplugins-<version>-macos-arm64.tar.gz` | the 5 cross-platform checks (released only as `macos-x64` for now) | `cargo run -p xtask -- dist` on macOS |
 | `omniplugins-<version>-linux-x64.tar.gz` | the 7 checks for Linux (the 5 cross-platform ones, check_service, check_journal), static (musl) | `packaging/build-linux.sh` |
 | `monitoring-plugins-omni_<version>-1_amd64.deb` | same, installed to `/usr/lib/lostping/omniplugins` | `packaging/build-linux.sh` |
 | `monitoring-plugins-omni-<version>-1.x86_64.rpm` | same as the .deb | `packaging/build-linux.sh` |

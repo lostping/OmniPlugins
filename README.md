@@ -25,7 +25,8 @@ Checks also build on the platforms they do not support, but there they only repo
 
 ## Download
 
-Packages are on the [releases page](https://github.com/lostping/OmniPlugins/releases/latest), each for x64 and ARM64:
+Packages are on the [releases page](https://github.com/lostping/OmniPlugins/releases/latest), each for x64 and ARM64
+(macOS: only x64 for now, it needs Rosetta 2 on Macs with Apple silicon):
 
 | System | Package |
 |---|---|
