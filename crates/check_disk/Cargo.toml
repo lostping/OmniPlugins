@@ -15,7 +15,7 @@ omni-core.workspace = true
 sysinfo = { workspace = true, features = ["disk", "linux-tmpfs"] }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", default-features = false, features = ["fs"] }
+nix = { version = "0.32", default-features = false, features = ["fs"] }
 
 [build-dependencies]
 omni-build.workspace = true
