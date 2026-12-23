@@ -1,0 +1,357 @@
+plugin = "check_perfcounter"
+title = "check_perfcounter scenarios"
+intro = """
+`check_perfcounter` reads Windows performance counters, the same values Performance Monitor and
+`typeperf` show. See [check_perfcounter](../check_perfcounter.md) for the full option reference.
+
+Most scenarios read the counters of small test programs (`omni-worker`, `omni-hog`, `omni-burn`)
+started from `C:\\omni\\data`, so the values are predictable. Values of the whole machine (CPU,
+memory, disks) are those of the test machine at the time of the run.
+"""
+platforms = ["windows"]
+
+[fixture.workers]
+describe = "two running copies of the test program `omni-worker`."
+[[fixture.workers.step]]
+copy_self = "omni-worker"
+[[fixture.workers.step]]
+spawn = "omni-worker helper sleep 120"
+[[fixture.workers.step]]
+spawn = "omni-worker helper sleep 120"
+[[fixture.workers.step]]
+sleep = "1s"
+
+[fixture.burn]
+describe = "the test program `omni-burn`, which keeps one CPU core busy."
+[[fixture.burn.step]]
+copy_self = "omni-burn"
+[[fixture.burn.step]]
+spawn = "omni-burn helper burn 120"
+[[fixture.burn.step]]
+sleep = "1s"
+
+[fixture.hog]
+describe = "the test program `omni-hog`, which holds 200 MiB (209,715,200 bytes) of memory."
+[[fixture.hog.step]]
+copy_self = "omni-hog"
+[[fixture.hog.step]]
+spawn = "omni-hog helper hog 200 120"
+[[fixture.hog.step]]
+sleep = "2s"
+
+# ---------------------------------------------------------------------------------------------
+# Machine values
+
+[[scenario]]
+id = "measure"
+group = "Values of the whole machine"
+title = "Just measure"
+explain = """
+Without thresholds the check only measures and is always OK. Every counter becomes one
+performance data value, ready for graphs.
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' --counter '\\Memory\\Available MBytes'"
+exit = 0
+expect = ["OK - \\Processor(_Total)\\% Processor Time = ", "\\Memory\\Available MBytes = ", "'\\Memory\\Available MBytes'="]
+
+[[scenario]]
+id = "cpu"
+group = "Values of the whole machine"
+title = "CPU usage of the machine"
+explain = """
+`\\Processor(_Total)\\% Processor Time` is the CPU usage over all cores. It is a rate, so the
+check measures twice, one `--interval` (default 1 second) apart. Above 80 % is a WARNING, above
+95 % CRITICAL.
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' -w 80 -c 95"
+exit = 0
+expect = ["OK - \\Processor(_Total)\\% Processor Time = ", ";80;95"]
+
+[[scenario]]
+id = "memory-minimum"
+group = "Values of the whole machine"
+title = "Free memory must not fall too low"
+explain = """
+`\\Memory\\Available MBytes` with `-w 2048: -c 1024:`: below 2,048 MB available is a WARNING,
+below 1,024 MB CRITICAL. The colon means "at least".
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Memory\\Available MBytes' -w 2048: -c 1024:"
+exit = 0
+expect = ["OK - \\Memory\\Available MBytes = ", ";2048:;1024:"]
+
+[[scenario]]
+id = "disk-free"
+group = "Values of the whole machine"
+title = "Free space of one drive"
+explain = "`\\LogicalDisk(C:)\\% Free Space` with `-w 20: -c 10:`: less than 20 % free is a WARNING, less than 10 % CRITICAL."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\LogicalDisk(C:)\\% Free Space' -w 20: -c 10:"
+exit = 0
+expect = ["OK - \\LogicalDisk(C:)\\% Free Space = "]
+
+[[scenario]]
+id = "disk-wildcard"
+group = "Values of the whole machine"
+title = "All drives at once"
+explain = """
+`*` as the instance checks every drive on its own. `--list` shows each value with its state.
+The worst state counts; on the test machine drive F: has less than 20 % free space.
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\LogicalDisk(*)\\% Free Space' -w 20: -c 5: --list"
+exit = 1
+expect = ["WARNING - ", "[OK] \\LogicalDisk(C:)\\% Free Space = ", "[WARNING] \\LogicalDisk(F:)\\% Free Space = "]
+
+[[scenario]]
+id = "disk-min"
+group = "Values of the whole machine"
+title = "The fullest drive as one value"
+explain = "`--aggregate min` combines all instances into one value: the smallest free space of all drives (and `_Total`)."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\LogicalDisk(*)\\% Free Space' --aggregate min -w 20: -c 5:"
+exit = 1
+expect = ["WARNING - \\LogicalDisk(*)\\% Free Space (min) = ", "'\\LogicalDisk(*)\\% Free Space (min)'="]
+
+[[scenario]]
+id = "two-counters"
+group = "Values of the whole machine"
+title = "Several counters with the same limits"
+explain = "All counters of one call share the thresholds, so this suits counters with the same unit, e.g. two drives."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\LogicalDisk(C:)\\% Free Space' --counter '\\LogicalDisk(D:)\\% Free Space' -w 10: -c 5:"
+exit = 0
+expect = ["\\LogicalDisk(C:)\\% Free Space = ", "\\LogicalDisk(D:)\\% Free Space = "]
+
+# ---------------------------------------------------------------------------------------------
+# Processes
+
+[[scenario]]
+id = "process-instances"
+group = "Counters of processes"
+title = "Several processes with the same name"
+explain = """
+Processes with the same name are numbered like in Performance Monitor: `omni-worker`,
+`omni-worker#1`, … With `omni-worker*` all of them are checked.
+"""
+fixture = "workers"
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-worker*)\\Handle Count' -w 5000 -c 10000 --list"
+exit = 0
+expect = ["[OK] \\Process(omni-worker)\\Handle Count = ", "[OK] \\Process(omni-worker#1)\\Handle Count = "]
+
+[[scenario]]
+id = "process-sum"
+group = "Counters of processes"
+title = "Memory of all instances together"
+explain = """
+`--aggregate sum` adds the values of all instances. The working set (memory) of the test program
+is 200 MiB, so more than 100 MB is a WARNING here. The value is in bytes.
+"""
+fixture = "hog"
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-hog*)\\Working Set' --aggregate sum -w 100000000 -c 1000000000"
+exit = 1
+expect = ["WARNING - \\Process(omni-hog*)\\Working Set (sum) = 2"]
+
+[[scenario]]
+id = "process-max"
+group = "Counters of processes"
+title = "The biggest single process"
+explain = "`--aggregate max` checks the largest instance, e.g. the biggest of many worker processes."
+fixture = "workers"
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-worker*)\\Working Set' --aggregate max -c 100000000"
+exit = 0
+expect = ["OK - \\Process(omni-worker*)\\Working Set (max) = "]
+
+[[scenario]]
+id = "process-cpu"
+group = "Counters of processes"
+title = "CPU of one process can exceed 100 %"
+explain = """
+`\\Process(...)\\% Processor Time` counts per core: a program that keeps one core busy shows about
+100 %, one that keeps two cores busy about 200 %. The values are not capped.
+"""
+fixture = "burn"
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' -w 50 -c 150"
+exit = 1
+expect = ["WARNING - \\Process(omni-burn)\\% Processor Time = "]
+
+# ---------------------------------------------------------------------------------------------
+# Samples
+
+[[scenario]]
+id = "samples-avg"
+group = "Several samples"
+title = "Average of several samples"
+explain = "`--samples 3` takes three values one second apart and checks their average (default `--reduce avg`)."
+fixture = "burn"
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' --samples 3 -w 50 -c 150"
+exit = 1
+expect = ["WARNING - "]
+
+[[scenario]]
+id = "samples-median"
+group = "Several samples"
+title = "Median, robust against short peaks"
+explain = "`--reduce median` with 5 samples 500 ms apart ignores single outliers."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' --samples 5 --interval 500ms --reduce median -w 80 -c 95"
+exit = 0
+expect = ["OK - "]
+
+[[scenario]]
+id = "samples-max"
+group = "Several samples"
+title = "The highest of several samples"
+explain = "`--reduce max` alerts if any of the samples is above the limit; `min` and `last` work the same way."
+fixture = "burn"
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' --samples 3 --interval 500ms --reduce max -w 50 -c 150"
+exit = 1
+expect = ["WARNING - "]
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' --samples 3 --interval 500ms --reduce min -w 50 -c 150"
+exit = 1
+expect = ["WARNING - "]
+
+# ---------------------------------------------------------------------------------------------
+# Missing counters
+
+[[scenario]]
+id = "missing-default"
+group = "Missing counters"
+title = "An instance that does not exist"
+explain = """
+If a counter or instance does not exist, the check reports UNKNOWN by default: the value cannot
+be measured. A stopped process has no instance, for example.
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-worker)\\Handle Count' -c 10000"
+exit = 3
+expect = ["UNKNOWN - missing: \\Process(omni-worker)\\Handle Count: instance not found"]
+
+[[scenario]]
+id = "missing-critical"
+group = "Missing counters"
+title = "A missing instance is critical"
+explain = """
+`--missing critical` turns a missing instance into CRITICAL, for example the counters of a SQL
+Server instance that is not running.
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Process(omni-worker)\\Handle Count' --missing critical -c 10000"
+exit = 2
+expect = ["CRITICAL - missing: \\Process(omni-worker)\\Handle Count: instance not found"]
+
+[[scenario]]
+id = "missing-ok"
+group = "Missing counters"
+title = "An optional counter may be missing"
+explain = "With `--missing ok` a missing counter is only listed; the other counters decide the state."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\LogicalDisk(C:)\\% Free Space' --counter '\\LogicalDisk(Q:)\\% Free Space' --missing ok -c 5:"
+exit = 0
+expect = ["OK - missing: \\LogicalDisk(Q:)\\% Free Space: instance not found", "\\LogicalDisk(C:)\\% Free Space = "]
+
+[[scenario]]
+id = "missing-object"
+group = "Missing counters"
+title = "A misspelled counter"
+explain = "A counter object that does not exist (typo, software not installed) is reported in the same way."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Procesor(_Total)\\% Processor Time'"
+exit = 3
+expect = ["UNKNOWN - missing: \\Procesor(_Total)\\% Processor Time: object not found"]
+
+[[scenario]]
+id = "invalid-path"
+group = "Missing counters"
+title = "Not a counter path"
+explain = "A counter path has the form `\\Object(Instance)\\Counter`. Anything else is an invalid path."
+[[scenario.step]]
+check = "check_perfcounter --counter Processor"
+exit = 3
+expect = ["UNKNOWN - missing: Processor: invalid counter path"]
+
+# ---------------------------------------------------------------------------------------------
+# Localized names
+
+[[scenario]]
+id = "english-names"
+group = "Language of the counter names"
+title = "English names work in every language"
+explain = """
+By default the paths are English, so one configuration works on a German, French or English
+Windows. The test machine runs a German Windows.
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time'"
+exit = 0
+expect = ["OK - \\Processor(_Total)\\% Processor Time = "]
+
+[[scenario]]
+id = "localized"
+group = "Language of the counter names"
+title = "Localized names"
+explain = """
+With `--localized` the names of the installed language are used, as Performance Monitor shows
+them, e.g. for configurations taken over from older tools. These names only work on a Windows in
+that language.
+"""
+[[scenario.step]]
+check = "check_perfcounter --localized --counter '\\Prozessor(_Total)\\Prozessorzeit (%)' -w 80 -c 95"
+exit = 0
+expect = ["OK - \\Prozessor(_Total)\\Prozessorzeit (%) = "]
+[[scenario.step]]
+check = "check_perfcounter --localized --counter '\\Arbeitsspeicher\\Verfügbare MB' -c 1024:"
+exit = 0
+expect = ["OK - \\Arbeitsspeicher\\Verfügbare MB = "]
+
+[[scenario]]
+id = "localized-mixed"
+group = "Language of the counter names"
+title = "Localized name without --localized"
+explain = "A German path without `--localized` is not found, because the check expects English names."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Prozessor(_Total)\\Prozessorzeit (%)'"
+exit = 3
+expect = ["UNKNOWN - missing: "]
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options and time restrictions
+
+[[scenario]]
+id = "usage-reduce"
+group = "Wrong options"
+title = "Unknown reduction"
+explain = "Valid values for `--reduce` are `avg`, `median`, `min`, `max` and `last`."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Memory\\Available MBytes' --reduce mean"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+[[scenario]]
+id = "usage-samples"
+group = "Wrong options"
+title = "Too many samples"
+explain = "At most 600 samples are allowed."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Memory\\Available MBytes' --samples 1000"
+exit = 3
+expect = ["UNKNOWN"]
+
+[[scenario]]
+id = "only-between"
+group = "Checking only at certain times"
+title = "Only outside the backup window"
+explain = "Outside the time window the check reports OK without measuring."
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' -c 0 --only-between {now-3h}-{now-1h}"
+exit = 0
+expect = ["OK - check suppressed outside of"]

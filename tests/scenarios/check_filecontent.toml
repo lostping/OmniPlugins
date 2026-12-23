@@ -1,0 +1,800 @@
+plugin = "check_filecontent"
+title = "check_filecontent scenarios"
+intro = """
+`check_filecontent` searches files for text and counts the matching lines, for example error
+messages in log files or a success message of a nightly job. See
+[check_filecontent](../check_filecontent.md) for the full option reference.
+
+The scenarios were run on Windows. Linux behaves the same; the differences are shown in
+[Linux specifics](#linux-specifics).
+"""
+platforms = ["windows"]
+
+[fixture.logs]
+describe = """
+a log folder with `app.log` (5 lines: one `ERROR disk full`, one `error timeout`, one
+`Fatal error: crash`), `worker.log` (one `Fatal error: out of memory`, written 3 hours ago) and
+`readme.txt` (contains the word "error" in a sentence, 3 days old).
+"""
+[[fixture.logs.step]]
+file = "app.log"
+content = """
+2026-03-07 08:00:01 INFO  service started
+2026-03-07 08:15:12 ERROR disk full on D:
+2026-03-07 08:15:13 WARN  retrying
+2026-03-07 08:16:40 error timeout talking to db01
+2026-03-07 08:20:00 Fatal error: crash in module billing
+"""
+[[fixture.logs.step]]
+file = "worker.log"
+content = """
+2026-03-07 05:00:00 INFO  worker started
+2026-03-07 05:10:00 Fatal error: out of memory
+"""
+age = "3h"
+[[fixture.logs.step]]
+file = "readme.txt"
+content = "In case of an error, call the hotline.\n"
+age = "3d"
+
+# ---------------------------------------------------------------------------------------------
+# Finding errors
+
+[[scenario]]
+id = "any-match-critical"
+group = "Finding error messages"
+title = "Any match is critical"
+explain = """
+Without `-w`/`-c` every matching line is CRITICAL. This is the simplest form: "if this text
+appears, something is wrong". The matching lines are listed below the status line as
+`file:line: text`.
+"""
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text 'Fatal error'"
+exit = 2
+expect = ["CRITICAL - 2 matching lines in 2 of 2 files", "app.log:5: 2026-03-07 08:20:00 Fatal error: crash", "worker.log:2:"]
+
+[[scenario]]
+id = "no-match-ok"
+group = "Finding error messages"
+title = "Nothing found"
+explain = "If no line contains the text, the check is OK."
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text 'Access violation'"
+exit = 0
+expect = ["OK - 0 matching lines in 0 of 2 files"]
+
+[[scenario]]
+id = "case-insensitive"
+group = "Finding error messages"
+title = "Upper and lower case do not matter"
+explain = """
+By default the search ignores case: `error` finds `ERROR`, `error` and `Fatal error`. Note that
+all files are searched when `--name` is not given, so the readme counts as well.
+"""
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text error"
+exit = 2
+expect = ["CRITICAL - 5 matching lines in 3 of 3 files", "readme.txt:1:"]
+
+[[scenario]]
+id = "several-texts"
+group = "Finding error messages"
+title = "Several texts at once"
+explain = "Repeat `-T` for several texts. A line matches if it contains any of them."
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' -T 'disk full' -T 'out of memory' -T 'Access violation'"
+exit = 2
+expect = ["CRITICAL - 2 matching lines in 2 of 2 files", "disk full", "out of memory"]
+
+[[scenario]]
+id = "thresholds"
+group = "Finding error messages"
+title = "Warn at the first match, critical from many"
+explain = """
+`-w 0 -c 9`: one to nine matching lines are a WARNING, ten or more are CRITICAL. The four
+matching lines in the logs lead to a WARNING.
+"""
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text error -w 0 -c 9"
+exit = 1
+expect = ["WARNING - 4 matching lines in 2 of 2 files", "'lines'=4;0;9;0"]
+
+[[scenario]]
+id = "tolerate-some"
+group = "Finding error messages"
+title = "Tolerate a few matches"
+explain = "`-w 5 -c 20`: up to five matching lines are normal, so four lines are OK."
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text error -w 5 -c 20"
+exit = 0
+expect = ["OK - 4 matching lines"]
+
+[[scenario]]
+id = "many-lines"
+group = "Finding error messages"
+title = "Very many matches"
+explain = """
+Large files are read line by line. The output lists at most 100 matching lines, the status line
+and the performance data always have the full count.
+"""
+[[scenario.step]]
+run = "1..5000 | ForEach-Object { if ($_ % 25 -eq 0) { \"line $_ ERROR something\" } else { \"line $_ ok\" } } | Set-Content -Encoding utf8 big.log"
+say = "`big.log` has 5,000 lines; every 25th line contains `ERROR` (200 lines)."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text ERROR -w 50 -c 150"
+exit = 2
+expect = ["CRITICAL - 200 matching lines in 1 of 1 file", "big.log:100: line 100 ERROR", "'lines'=200;50;150;0"]
+expect_not = ["big.log:2525:"]
+
+[[scenario]]
+id = "recursive"
+group = "Finding error messages"
+title = "Search subfolders too"
+explain = "`--recursive` also searches the log files in subfolders, e.g. one folder per service."
+[[scenario.step]]
+file = "billing/app.log"
+content = "Fatal error: crash\n"
+[[scenario.step]]
+file = "shipping/app.log"
+content = "all fine\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text 'Fatal error'"
+exit = 0
+expect = ["OK - 0 matching lines in 0 of 0 files"]
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --recursive --text 'Fatal error'"
+exit = 2
+expect = ["CRITICAL - 1 matching line in 1 of 2 files", "billing"]
+
+# ---------------------------------------------------------------------------------------------
+# Success messages
+
+[[scenario]]
+id = "success-required"
+group = "Success messages (alive checks)"
+title = "A success message must be there"
+explain = """
+`-c 1:` turns the check around: at least one matching line is required. The nightly job must
+write "completed successfully". As long as it is missing, the check is CRITICAL.
+"""
+[[scenario.step]]
+file = "job.log"
+content = "22:00:00 job started\n22:10:00 copying files\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name job.log --text 'completed successfully' -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 matching lines in 0 of 1 file"]
+[[scenario.step]]
+append = "job.log"
+content = "22:30:00 job completed successfully\n"
+say = "The job finishes and writes its success line:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name job.log --text 'completed successfully' -c 1:"
+exit = 0
+expect = ["OK - 1 matching line in 1 of 1 file"]
+
+[[scenario]]
+id = "success-exactly-once"
+group = "Success messages (alive checks)"
+title = "The job must have started exactly once"
+explain = "`-c 1:1` requires exactly one matching line. Two start lines mean the job ran twice."
+[[scenario.step]]
+file = "job.log"
+content = "22:00:00 job started\n22:30:00 job completed successfully\n23:00:00 job started\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name job.log --text 'job started' -c 1:1"
+exit = 2
+expect = ["CRITICAL - 2 matching lines"]
+
+[[scenario]]
+id = "success-recent"
+group = "Success messages (alive checks)"
+title = "The success message must be recent"
+explain = """
+`--newer-than 26h` only searches files changed in the last 26 hours. An export log that was not
+written for two days does not count, even though it contains the success message.
+"""
+[[scenario.step]]
+file = "export.log"
+content = "Export finished\n"
+age = "2d"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name export.log --newer-than 26h --text 'Export finished' -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 matching lines in 0 of 0 files"]
+
+# ---------------------------------------------------------------------------------------------
+# Case and regular expressions
+
+[[scenario]]
+id = "match-case"
+group = "Exact case and regular expressions"
+title = "Exact case"
+explain = "`--match-case` only finds `ERROR` written in capitals, not `error` or `Fatal error`."
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text ERROR --match-case"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "ERROR disk full"]
+expect_not = ["error timeout"]
+
+[[scenario]]
+id = "regex-start"
+group = "Exact case and regular expressions"
+title = "Pattern at the start of a line"
+explain = """
+With `--regex` the text is a regular expression. `^ERR;\\d+` finds lines that start with `ERR;`
+followed by a number, but not `ERR;` somewhere in the middle.
+"""
+[[scenario.step]]
+file = "import.csv"
+content = """
+OK;4711;delivered
+ERR;1234;customer unknown
+OK;4712;delivered
+note: ERR;9 was fixed
+ERR;77;address missing
+"""
+[[scenario.step]]
+check = "check_filecontent --path {dir} --regex --text '^ERR;\\d+' -w 0 -c 10"
+exit = 1
+expect = ["WARNING - 2 matching lines", "import.csv:2:", "import.csv:5:"]
+expect_not = ["import.csv:4:"]
+
+[[scenario]]
+id = "regex-http"
+group = "Exact case and regular expressions"
+title = "HTTP server errors in an access log"
+explain = "`\" 5\\d\\d ` matches a status code from 500 to 599 after the request in an access log."
+[[scenario.step]]
+file = "access.log"
+content = """
+10.0.0.1 - - [07/Mar/2026:10:00:01] "GET / HTTP/1.1" 200 512
+10.0.0.2 - - [07/Mar/2026:10:00:02] "GET /api HTTP/1.1" 502 0
+10.0.0.3 - - [07/Mar/2026:10:00:03] "POST /api HTTP/1.1" 500 0
+10.0.0.4 - - [07/Mar/2026:10:00:04] "GET /missing HTTP/1.1" 404 0
+"""
+[[scenario.step]]
+check = "check_filecontent --path {dir} --regex --text '\" 5\\d\\d ' -w 1 -c 10"
+exit = 1
+expect = ["WARNING - 2 matching lines", "502", "500"]
+expect_not = ["404"]
+
+[[scenario]]
+id = "regex-any-order"
+group = "Exact case and regular expressions"
+title = "Two words in any order"
+explain = "`(?i)` makes the expression ignore case; the two alternatives find \"disk ... full\" and \"full ... disk\"."
+[[scenario.step]]
+file = "app.log"
+content = "Disk D: is full\nfull backup written to disk\ndisk check ok\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --regex --text '(?i)(disk.*full|full.*disk)'"
+exit = 2
+expect = ["CRITICAL - 2 matching lines"]
+expect_not = ["disk check ok"]
+
+[[scenario]]
+id = "regex-literal"
+group = "Exact case and regular expressions"
+title = "Special characters without --regex"
+explain = """
+Without `--regex` the text is searched literally, so characters like `[`, `.` or `*` need no
+escaping: `[ERROR]` finds exactly that text.
+"""
+[[scenario.step]]
+file = "app.log"
+content = "[ERROR] failed\nERROR without brackets\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text '[ERROR]'"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "[ERROR] failed"]
+
+[[scenario]]
+id = "regex-invalid"
+group = "Exact case and regular expressions"
+title = "Invalid regular expression"
+explain = "An invalid expression is a configuration error and reported as UNKNOWN with the reason."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --regex --text '['"
+exit = 3
+expect = ["UNKNOWN - invalid regex '['", "unclosed character class"]
+
+# ---------------------------------------------------------------------------------------------
+# Encodings
+
+[[scenario]]
+id = "utf16-bom"
+group = "File encodings"
+title = "UTF-16 log files from Windows programs"
+explain = """
+Many Windows programs write UTF-16. The check detects this from the byte order mark and finds
+umlauts as well. Nothing needs to be configured.
+"""
+[[scenario.step]]
+file = "vendor.log"
+content = "Start\nFehler: Größe überschritten\nEnde\n"
+encoding = "utf16le-bom"
+say = "Create `vendor.log` in UTF-16 (little endian, with byte order mark):"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Größe überschritten'"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "vendor.log:2: Fehler: Größe überschritten"]
+
+[[scenario]]
+id = "utf16-no-bom"
+group = "File encodings"
+title = "UTF-16 without byte order mark"
+explain = "Even without a byte order mark, UTF-16 text is detected automatically."
+[[scenario.step]]
+file = "vendor.log"
+content = "Start\nFehler 42\n"
+encoding = "utf16le"
+say = "Create `vendor.log` in UTF-16 little endian without byte order mark:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fehler 42'"
+exit = 2
+expect = ["CRITICAL - 1 matching line"]
+
+[[scenario]]
+id = "utf16be"
+group = "File encodings"
+title = "UTF-16 big endian"
+explain = "The rarer big-endian variant is detected from its byte order mark too."
+[[scenario.step]]
+file = "vendor.log"
+content = "Start\nFehler 42\n"
+encoding = "utf16be-bom"
+say = "Create `vendor.log` in UTF-16 big endian with byte order mark:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fehler 42'"
+exit = 2
+expect = ["CRITICAL - 1 matching line"]
+
+[[scenario]]
+id = "utf8-bom"
+group = "File encodings"
+title = "UTF-8 with byte order mark"
+explain = "A UTF-8 byte order mark at the start does not disturb the search, not even in the first line."
+[[scenario.step]]
+file = "app.log"
+content = "Fehler beim Start\n"
+encoding = "utf8-bom"
+say = "Create `app.log` in UTF-8 with byte order mark:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --regex --text '^Fehler'"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "app.log:1: Fehler beim Start"]
+
+[[scenario]]
+id = "latin1"
+group = "File encodings"
+title = "Old programs writing Latin-1"
+explain = """
+Older programs write Latin-1 (Windows-1252). It cannot be told apart from UTF-8 reliably, so it
+has to be named with `--encoding latin1`. Without it, the umlauts are not recognized and the
+text is not found.
+"""
+[[scenario.step]]
+file = "legacy.log"
+content = "Größe überschritten\n"
+encoding = "latin1"
+say = "Create `legacy.log` in Latin-1:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Größe'"
+exit = 0
+expect = ["OK - 0 matching lines"]
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Größe' --encoding latin1"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "legacy.log:1: Größe überschritten"]
+
+[[scenario]]
+id = "invalid-bytes"
+group = "File encodings"
+title = "Broken characters in a UTF-8 file"
+explain = """
+Invalid bytes in a UTF-8 file (for example one Latin-1 umlaut in an otherwise UTF-8 log) are
+replaced and do not stop the search. The rest of the line is still found.
+"""
+[[scenario.step]]
+file = "mixed.log"
+content = "ok\n"
+[[scenario.step]]
+append = "mixed.log"
+content = "Fehler: Größe\n"
+encoding = "latin1"
+say = "One line is appended in Latin-1, the rest of the file is UTF-8:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fehler'"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "mixed.log:2: Fehler: Gr"]
+
+# ---------------------------------------------------------------------------------------------
+# File selection
+
+[[scenario]]
+id = "newer-than"
+group = "Choosing the files"
+title = "Only recently changed files"
+explain = "`--newer-than 1h` skips `worker.log`, which was last written 3 hours ago."
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --newer-than 1h --text 'Fatal error'"
+exit = 2
+expect = ["CRITICAL - 1 matching line in 1 of 1 file", "app.log"]
+expect_not = ["worker.log"]
+
+[[scenario]]
+id = "on-day"
+group = "Choosing the files"
+title = "Only today's files"
+explain = "`--on-day` only searches files changed today. Yesterday's errors no longer count."
+[[scenario.step]]
+file = "today.log"
+content = "all fine\n"
+[[scenario.step]]
+file = "yesterday.log"
+content = "Fatal error\n"
+age = "1d"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --on-day --text 'Fatal error'"
+exit = 0
+expect = ["OK - 0 matching lines in 0 of 1 file"]
+[[scenario.step]]
+check = "check_filecontent --path {dir} --on-day --day-offset -1 --text 'Fatal error'"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "yesterday.log"]
+say = "With `--day-offset -1` the check looks at yesterday's files:"
+
+[[scenario]]
+id = "dated-name"
+group = "Choosing the files"
+title = "Today's dated log file"
+explain = "Date placeholders in `--name` pick exactly today's file."
+[[scenario.step]]
+file = "app_<date-1:%Y-%m-%d>.log"
+content = "Fatal error\n"
+age = "1d"
+[[scenario.step]]
+file = "app_<date:%Y-%m-%d>.log"
+content = "started\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name 'app_{yyyy-MM-dd}.log' --text 'Fatal error'"
+exit = 0
+expect = ["OK - 0 matching lines in 0 of 1 file"]
+
+[[scenario]]
+id = "size-limit"
+group = "Choosing the files"
+title = "Skip huge files"
+explain = "`--smaller-than 1KB` only searches files below 1,000 bytes, e.g. to skip big dumps."
+[[scenario.step]]
+file = "small.log"
+content = "segfault in worker\n"
+[[scenario.step]]
+run = "('segfault ' * 200) | Set-Content -Encoding utf8 huge.log"
+say = "`huge.log` is about 2,000 bytes and also contains `segfault`."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --smaller-than 1KB --text segfault"
+exit = 2
+expect = ["CRITICAL - 1 matching line in 1 of 1 file", "small.log"]
+
+[[scenario]]
+id = "missing-dir"
+group = "Choosing the files"
+title = "The log folder is missing"
+explain = "A missing folder is CRITICAL. With `--missing-ok` it is OK, e.g. if the application is not installed on every server."
+[[scenario.step]]
+check = "check_filecontent --path '{dir}\\gone' --text error"
+exit = 2
+expect = ["CRITICAL - directory not found"]
+[[scenario.step]]
+check = "check_filecontent --path '{dir}\\gone' --text error --missing-ok"
+exit = 0
+expect = ["OK"]
+
+[[scenario]]
+id = "no-files"
+group = "Choosing the files"
+title = "No file to search"
+explain = "If no file matches the name pattern, nothing is found: OK, or CRITICAL with `-c 1:`."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text error"
+exit = 0
+expect = ["OK - 0 matching lines in 0 of 0 files"]
+
+# ---------------------------------------------------------------------------------------------
+# Incremental
+
+[[scenario]]
+id = "incremental-basic"
+group = "Only new lines (incremental)"
+title = "Report each new error once"
+explain = """
+Normally an old error stays in the log and keeps the check CRITICAL until the log is rotated.
+With `--incremental` the check remembers how far it has read and only counts lines added since
+the last run. The first run reads everything.
+"""
+fixture = "logs"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text 'Fatal error' --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 2 new matching lines", "first run"]
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text 'Fatal error' --incremental --state-file {state}"
+exit = 0
+expect = ["OK - 0 new matching lines", "since last run"]
+[[scenario.step]]
+append = "app.log"
+content = "2026-03-07 09:00:00 Fatal error: crash in module shipping\n"
+say = "A new error is written to `app.log`:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name '*.log' --text 'Fatal error' --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching line", "app.log:6:", "module shipping"]
+expect_not = ["module billing"]
+
+[[scenario]]
+id = "incremental-hold"
+group = "Only new lines (incremental)"
+title = "Keep the alert for a while"
+explain = """
+`--hold 10s` keeps counting matches of earlier runs for 10 seconds (in practice e.g. `1h`), so
+the alert does not disappear with the next check run.
+"""
+[[scenario.step]]
+file = "app.log"
+content = "Fatal error: crash\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --hold 10s --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 matching line in the last 10s (1 new)"]
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --hold 10s --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 matching line in the last 10s (0 new)"]
+say = "Run again right away: nothing new, but the error is still held:"
+[[scenario.step]]
+sleep = "11s"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --hold 10s --state-file {state}"
+exit = 0
+expect = ["OK - 0 matching lines in the last 10s (0 new)"]
+
+[[scenario]]
+id = "incremental-truncated"
+group = "Only new lines (incremental)"
+title = "Log emptied and written again"
+explain = """
+Some log rotations empty the file and keep its name (`copytruncate`). If the file got smaller,
+the check reads it from the start again, so new errors are not missed.
+"""
+[[scenario.step]]
+file = "app.log"
+content = "line 1\nline 2\nline 3\nline 4\nline 5\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --state-file {state}"
+exit = 0
+expect = ["OK - 0 new matching lines"]
+[[scenario.step]]
+file = "app.log"
+content = "Fatal error\n"
+say = "The log is emptied and the application writes a new error:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching line", "app.log:1: Fatal error"]
+
+[[scenario]]
+id = "incremental-rotated"
+group = "Only new lines (incremental)"
+title = "Log rotated: a new file under the same name"
+explain = """
+If the start of the file changed (the old log was renamed and a new one created), the check
+notices this from a fingerprint of the first bytes and reads the new file from the start, even
+if it is already larger than the old one.
+"""
+[[scenario.step]]
+file = "app.log"
+content = "old log line 1\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name app.log --text 'Fatal error' --incremental --state-file {state}"
+exit = 0
+expect = ["OK - 0 new matching lines"]
+[[scenario.step]]
+file = "app.log"
+content = "new log, first line: Fatal error\nmore lines in the new log\n"
+say = "The log is rotated; the new `app.log` starts with an error:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name app.log --text 'Fatal error' --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching line", "app.log:1:"]
+
+[[scenario]]
+id = "incremental-partial-line"
+group = "Only new lines (incremental)"
+title = "A line that is still being written"
+explain = """
+A last line without line break may still be incomplete. It is counted once it is complete, and
+only once.
+"""
+[[scenario.step]]
+file = "app.log"
+content = "ok\nFatal err"
+say = "The application has written half a line so far:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --state-file {state}"
+exit = 0
+expect = ["OK - 0 new matching lines"]
+[[scenario.step]]
+append = "app.log"
+content = "or: crash\n"
+say = "The line is completed:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching line", "app.log:2: Fatal error: crash"]
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --incremental --state-file {state}"
+exit = 0
+expect = ["OK - 0 new matching lines"]
+
+[[scenario]]
+id = "incremental-new-file"
+group = "Only new lines (incremental)"
+title = "A new daily log file"
+explain = "A file the check has not seen before is read from its start."
+[[scenario.step]]
+file = "app_1.log"
+content = "yesterday: Exception\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text Exception --incremental --state-file {state} -w 0 -c 9"
+exit = 1
+expect = ["WARNING - 1 new matching line", "first run"]
+[[scenario.step]]
+file = "app_2.log"
+content = "today: Exception\ntoday: Exception again\n"
+say = "The next day a new log file `app_2.log` appears:"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text Exception --incremental --state-file {state} -w 0 -c 9"
+exit = 1
+expect = ["WARNING - 2 new matching lines", "app_2.log:1:", "app_2.log:2:"]
+expect_not = ["app_1.log"]
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options
+
+[[scenario]]
+id = "usage-no-text"
+group = "Wrong options"
+title = "--text is missing"
+explain = "The check needs to know what to search for. Wrong options are UNKNOWN."
+[[scenario.step]]
+check = "check_filecontent --path {dir}"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+[[scenario]]
+id = "usage-t-is-timeout"
+group = "Wrong options"
+title = "-t is the timeout, -T the text"
+explain = """
+Like in every check, `-t` is the timeout. `-t error` therefore does not set a search text,
+and the check reports UNKNOWN because `--text` is missing. The short option for the text is `-T`.
+"""
+[[scenario.step]]
+check = "check_filecontent --path {dir} -t error"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+[[scenario]]
+id = "usage-bad-encoding"
+group = "Wrong options"
+title = "Unknown encoding"
+explain = "Valid encodings are `auto`, `utf8`, `utf16le`, `utf16be` and `latin1`."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text x --encoding cp850"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+# ---------------------------------------------------------------------------------------------
+# Time restrictions
+
+[[scenario]]
+id = "skip-weekday"
+group = "Checking only at certain times"
+title = "Not on maintenance days"
+explain = """
+During maintenance, "connection lost" is expected. `--skip-weekday` suppresses the check on those
+days (the scenario uses the current day) and reports OK.
+"""
+[[scenario.step]]
+file = "app.log"
+content = "connection lost\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'connection lost' --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]
+
+[[scenario]]
+id = "only-between"
+group = "Checking only at certain times"
+title = "Only during business hours"
+explain = "Outside the time window the check reports OK without searching."
+[[scenario.step]]
+file = "app.log"
+content = "Fatal error\n"
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error' --only-between {now-3h}-{now-1h}"
+exit = 0
+expect = ["OK - check suppressed outside of"]
+
+# ---------------------------------------------------------------------------------------------
+# Linux
+
+[[scenario]]
+id = "linux-unreadable"
+group = "Linux specifics"
+title = "A log file without read permission"
+explain = """
+Logs under `/var/log` are often readable only for root or the group `adm`. A file the check may
+not read is reported, and the check is at least WARNING (`--on-error` changes that). Add the
+monitoring user to the right group, e.g. `usermod -aG adm nagios`.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "public.log"
+content = "all fine\n"
+[[scenario.step]]
+file = "secure.log"
+content = "Fatal error\n"
+[[scenario.step]]
+run = "chmod 000 secure.log"
+say = "`chmod 000 secure.log` takes away all permissions on the file."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --text 'Fatal error'"
+exit = 1
+expect = ["WARNING", "'errors'=1"]
+
+[[scenario]]
+id = "linux-crlf"
+group = "Linux specifics"
+title = "Windows line endings"
+explain = """
+Files copied from Windows have CRLF line endings. The carriage return is not part of the line,
+so a regular expression anchored with `$` still matches.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "import.log"
+content = "job failed\r\njob ok\r\n"
+say = "Create `import.log` with Windows line endings (CRLF)."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --regex --text 'failed$'"
+exit = 2
+expect = ["CRITICAL - 1 matching line", "import.log:1: job failed"]
+
+[[scenario]]
+id = "linux-symlink"
+group = "Linux specifics"
+title = "Log file behind a symbolic link"
+explain = "Applications often keep `current.log` as a link to the real file. The link is followed and searched."
+platforms = ["linux"]
+[[scenario.step]]
+file = "archive/app-2026-03-07.log"
+content = "Fatal error\n"
+[[scenario.step]]
+run = "ln -s archive/app-2026-03-07.log current.log"
+say = "`current.log` is a symbolic link to `archive/app-2026-03-07.log`."
+[[scenario.step]]
+check = "check_filecontent --path {dir} --name current.log --text 'Fatal error'"
+exit = 2
+expect = ["CRITICAL - 1 matching line in 1 of 1 file", "current.log:1:"]

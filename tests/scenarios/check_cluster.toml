@@ -1,0 +1,345 @@
+plugin = "check_cluster"
+title = "check_cluster scenarios"
+intro = """
+`check_cluster` evaluates one service on several hosts through the Icinga 2 REST API: it counts
+how many of them are OK, e.g. "at least one node of the failover pair must run SQL Server". It
+does not test the hosts itself. See [check_cluster](../check_cluster.md) for the full option
+reference.
+
+The scenarios run against a real Icinga 2 in a test container with the objects from
+`tests/scenarios/icinga/omni-cluster.conf` (in the source repository):
+the hosts `web1`–`web3` (host group `webservers`, service `apache2`), `sql1`/`sql2` (service
+`mssql`) and `app1`/`app2` (services `scheduler-active` and `reporting`). Their states are set
+with `tests/scenarios/helpers/icinga.sh`. The API host is shown as `icinga.example.com`, the
+password is passed in the environment variable `ICINGA_API_PASSWORD`.
+"""
+platforms = ["linux"]
+
+# ---------------------------------------------------------------------------------------------
+# Failover
+
+[[scenario]]
+id = "failover-ok"
+group = "Failover pairs"
+title = "Both nodes run the service"
+explain = """
+Without thresholds at least one service must be OK (`-c 1:`), the typical failover case. Both SQL
+Server nodes are OK.
+"""
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset"
+hidden = true
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service mssql --host sql1,sql2"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 0
+expect = ["OK - 2 of 2 'mssql' services OK", "[OK] sql1!mssql: OK", "'ok'=2;;1:;0;2"]
+
+[[scenario]]
+id = "failover-one-down"
+group = "Failover pairs"
+title = "One node is down, the cluster still works"
+explain = """
+If one node fails, the other one takes over: one OK service is enough, so the cluster check stays
+OK. The failed node is reported by its own service check; the long output still shows it.
+"""
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state sql2 mssql 2 'service MSSQLSERVER is stopped'"
+say = "`mssql` on `sql2` becomes CRITICAL: *service MSSQLSERVER is stopped*."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service mssql --host sql1,sql2"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 0
+expect = ["OK - 1 of 2 'mssql' services OK (1 critical)", "[CRITICAL] sql2!mssql: service MSSQLSERVER is stopped"]
+
+[[scenario]]
+id = "failover-all-down"
+group = "Failover pairs"
+title = "Both nodes are down"
+explain = "If no node runs the service any more, the cluster is down: CRITICAL."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state sql1 mssql 2 'service MSSQLSERVER is stopped' && sh {helpers}/icinga.sh state sql2 mssql 2 'service MSSQLSERVER is stopped'"
+say = "`mssql` becomes CRITICAL on both nodes."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service mssql --host sql1,sql2"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 2
+expect = ["CRITICAL - 0 of 2 'mssql' services OK (2 critical)"]
+
+# ---------------------------------------------------------------------------------------------
+# Web farm
+
+[[scenario]]
+id = "farm-warning"
+group = "Load-balanced farms"
+title = "One of three web servers is down"
+explain = """
+`-w 3: -c 2:` are ranges on the number of OK services: fewer than 3 OK is a WARNING, fewer than 2
+CRITICAL. One failed web server is a WARNING: the farm still works, but has no reserve.
+"""
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state web2 apache2 2 'connection refused'"
+say = "`apache2` on `web2` becomes CRITICAL: *connection refused*."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,web2,web3 -w 3: -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 1
+expect = ["WARNING - 2 of 3 'apache2' services OK (1 critical)", "[CRITICAL] web2!apache2: connection refused", "'ok'=2;3:;2:;0;3"]
+
+[[scenario]]
+id = "farm-critical"
+group = "Load-balanced farms"
+title = "Two of three web servers are down"
+explain = "With only one web server left the farm is overloaded: fewer than 2 OK is CRITICAL."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state web2 apache2 2 'connection refused' && sh {helpers}/icinga.sh state web3 apache2 2 'timeout after 10 s'"
+say = "`apache2` becomes CRITICAL on `web2` and `web3`."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,web2,web3 -w 3: -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 2
+expect = ["CRITICAL - 1 of 3 'apache2' services OK (2 critical)"]
+
+[[scenario]]
+id = "farm-warning-state"
+group = "Load-balanced farms"
+title = "A WARNING is not OK"
+explain = "Only OK services count as available. A web server in WARNING state (e.g. slow) is not counted as OK."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state web3 apache2 1 'response time 4.2 s'"
+say = "`apache2` on `web3` becomes WARNING: *response time 4.2 s*."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,web2,web3 -w 3: -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 1
+expect = ["WARNING - 2 of 3 'apache2' services OK (1 warning)", "[WARNING] web3!apache2: response time 4.2 s"]
+
+[[scenario]]
+id = "hosts-repeated"
+group = "Load-balanced farms"
+title = "Hosts one by one"
+explain = "`-H` can be repeated instead of a comma list."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset"
+hidden = true
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 -H web1 -H web2 -H web3 -w 3: -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 0
+expect = ["OK - 3 of 3 'apache2' services OK"]
+
+[[scenario]]
+id = "hostgroup"
+group = "Load-balanced farms"
+title = "All hosts of a host group"
+explain = """
+`--hostgroup` takes all hosts of a host group as members, so a new web server is included as soon
+as it is in the group. `-c 2:`: at least two must be OK.
+"""
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state web1 apache2 2 'connection refused'"
+say = "`apache2` on `web1` becomes CRITICAL."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --hostgroup webservers -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 0
+expect = ["OK - 2 of 3 'apache2' services OK (1 critical)"]
+
+# ---------------------------------------------------------------------------------------------
+# Active/passive
+
+[[scenario]]
+id = "exactly-one-ok"
+group = "Active/passive: exactly one"
+title = "Exactly one node is active"
+explain = """
+A scheduler must run on exactly one node: `-c 1:1`. The service `scheduler-active` is OK on the
+active node and CRITICAL on the passive one.
+"""
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state app2 scheduler-active 2 'scheduler is passive'"
+say = "`scheduler-active` is OK on `app1` and CRITICAL (*scheduler is passive*) on `app2`."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service scheduler-active --host app1,app2 -c 1:1"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 0
+expect = ["OK - 1 of 2 'scheduler-active' services OK (1 critical)"]
+
+[[scenario]]
+id = "exactly-one-both"
+group = "Active/passive: exactly one"
+title = "Both nodes are active (split brain)"
+explain = "Two active schedulers are as bad as none: jobs would run twice. With `-c 1:1` that is CRITICAL."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset"
+say = "`scheduler-active` is OK on both nodes."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service scheduler-active --host app1,app2 -c 1:1"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 2
+expect = ["CRITICAL - 2 of 2 'scheduler-active' services OK"]
+
+# ---------------------------------------------------------------------------------------------
+# Special states
+
+[[scenario]]
+id = "downtime"
+group = "Downtimes, acknowledgements and missing services"
+title = "A node in a downtime"
+explain = """
+A node in maintenance is not available to the cluster, so a downtime does not change the count.
+The long output marks it with *(in downtime)*.
+"""
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state web2 apache2 2 'connection refused' && sh {helpers}/icinga.sh downtime web2 apache2"
+say = "`web2` is in maintenance: `apache2` is CRITICAL and has a downtime."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --hostgroup webservers -w 3: -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 1
+expect = ["WARNING - 2 of 3 'apache2' services OK (1 critical)", "[CRITICAL] web2!apache2 (in downtime): connection refused"]
+
+[[scenario]]
+id = "acknowledged"
+group = "Downtimes, acknowledgements and missing services"
+title = "An acknowledged problem"
+explain = "An acknowledgement also does not change the count; it is marked with *(acknowledged)*."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset && sh {helpers}/icinga.sh state web3 apache2 2 'connection refused' && sh {helpers}/icinga.sh ack web3 apache2"
+say = "`apache2` on `web3` is CRITICAL and the problem is acknowledged."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --hostgroup webservers -w 3: -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 1
+expect = ["[CRITICAL] web3!apache2 (acknowledged): connection refused"]
+
+[[scenario]]
+id = "pending"
+group = "Downtimes, acknowledgements and missing services"
+title = "A service that was never checked"
+explain = "A service without a check result yet (pending) counts as UNKNOWN, not as OK."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service reporting --host app1,app2"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 2
+expect = ["CRITICAL - 0 of 2 'reporting' services OK (2 unknown)", "[UNKNOWN] app1!reporting (pending)"]
+
+[[scenario]]
+id = "not-found-host"
+group = "Downtimes, acknowledgements and missing services"
+title = "A host without the service"
+explain = "A named host that does not have the service is listed as *not found* and does not count as OK."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset"
+hidden = true
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,sql1 -c 2:"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 2
+expect = ["CRITICAL - 1 of 2 'apache2' services OK (1 not found)", "[MISSING] sql1!apache2: service not found"]
+
+[[scenario]]
+id = "not-found-all"
+group = "Downtimes, acknowledgements and missing services"
+title = "No service found at all"
+explain = "If none of the hosts has the service, the configuration is wrong (a typo in the name): UNKNOWN."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache --host web1,web2"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 3
+expect = ["UNKNOWN - no service 'apache' found on web1, web2"]
+
+# ---------------------------------------------------------------------------------------------
+# Connection
+
+[[scenario]]
+id = "env"
+group = "Connecting to the API"
+title = "Connection settings from the environment"
+explain = """
+URL, user and password can also come from the environment variables `ICINGA_API_URL`,
+`ICINGA_API_USER` and `ICINGA_API_PASSWORD`, so they do not have to be repeated in every command.
+"""
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset"
+hidden = true
+[[scenario.step]]
+check = "check_cluster --ca /var/lib/icinga2/certs/ca.crt --service apache2 --hostgroup webservers"
+env = { ICINGA_API_URL = "https://{hostname}:5665", ICINGA_API_USER = "cluster-check", ICINGA_API_PASSWORD = "change-me" }
+exit = 0
+expect = ["OK - 3 of 3 'apache2' services OK"]
+
+[[scenario]]
+id = "wrong-password"
+group = "Connecting to the API"
+title = "Wrong password"
+explain = "Authentication errors are UNKNOWN with the reason, never CRITICAL."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1"
+env = { ICINGA_API_PASSWORD = "wrong" }
+exit = 3
+expect = ["UNKNOWN - Icinga API: authentication failed for user 'cluster-check'"]
+
+[[scenario]]
+id = "wrong-name"
+group = "Connecting to the API"
+title = "Host name does not match the certificate"
+explain = """
+The host name in `--api-url` must match the API certificate, usually the FQDN of the Icinga node.
+`localhost` does not.
+"""
+[[scenario.step]]
+check = "check_cluster --api-url https://localhost:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 3
+expect = ["UNKNOWN - Icinga API request to https://localhost:5665/v1/objects/services failed", "certificate not valid for name \"localhost\""]
+
+[[scenario]]
+id = "unknown-ca"
+group = "Connecting to the API"
+title = "Certificate of an unknown CA"
+explain = """
+Without `--ca` the system's certificate store is used. The Icinga CA is not in it, so the
+certificate is rejected. Pass the Icinga CA with `--ca`.
+"""
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --api-user cluster-check --service apache2 --host web1"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 3
+expect = ["UNKNOWN - Icinga API request to", "UnknownIssuer"]
+
+[[scenario]]
+id = "insecure"
+group = "Connecting to the API"
+title = "Without certificate check (tests only)"
+explain = "`--insecure` skips the certificate check. Only for tests: anyone could pretend to be the API."
+[[scenario.step]]
+run = "sh {helpers}/icinga.sh reset"
+hidden = true
+[[scenario.step]]
+check = "check_cluster --api-url https://localhost:5665 --insecure --api-user cluster-check --service apache2 --host web1,web2"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 0
+expect = ["OK - 2 of 2 'apache2' services OK"]
+
+[[scenario]]
+id = "unreachable"
+group = "Connecting to the API"
+title = "API not reachable"
+explain = "If the API does not answer (wrong port, Icinga stopped), the check reports UNKNOWN with the reason."
+[[scenario.step]]
+check = "check_cluster --api-url https://localhost:5999 --insecure --api-user cluster-check --service apache2 --host web1"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 3
+expect = ["UNKNOWN - Icinga API request to https://localhost:5999/v1/objects/services failed", "Connection refused"]
+
+[[scenario]]
+id = "usage-members"
+group = "Connecting to the API"
+title = "No members given"
+explain = "`--host` or `--hostgroup` is required."
+[[scenario.step]]
+check = "check_cluster --api-url https://{hostname}:5665 --api-user cluster-check --service apache2"
+env = { ICINGA_API_PASSWORD = "change-me" }
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]

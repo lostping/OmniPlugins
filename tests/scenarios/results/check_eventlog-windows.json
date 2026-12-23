@@ -1,0 +1,431 @@
+{
+  "plugin": "check_eventlog",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "error-critical",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --level error",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, level error, last 15m), newest: 2026-12-23 22:57:29 MyApp 1000 (error): Database connection lost | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "no-events",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --level error",
+          "exit": 0,
+          "stdout": "OK - 0 matching events (Application, source MyApp, level error, last 15m) | 'events'=0;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --level error -w 0 -c 9 --list",
+          "exit": 1,
+          "stdout": "WARNING - 3 matching events (Application, source MyApp, level error, last 15m), newest: 2026-12-23 22:57:30 MyApp 1001 (error): Request timed out | 'events'=3;0;9;0\n2026-12-23 22:57:30 MyApp 1001 (error): Request timed out\n2026-12-23 22:57:30 MyApp 1001 (error): Request timed out\n2026-12-23 22:57:30 MyApp 1001 (error): Request timed out"
+        }
+      ]
+    },
+    {
+      "id": "critical-and-error",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --level critical,error",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, level critical/error, last 15m), newest: 2026-12-23 22:57:30 MyApp 1000 (error): Service crashed | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "level-warning",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --level warning -w 0 -c 5",
+          "exit": 1,
+          "stdout": "WARNING - 1 matching event (Application, source MyApp, level warning, last 15m), newest: 2026-12-23 22:57:31 MyApp 2000 (warning): Disk almost full | 'events'=1;0;5;0"
+        }
+      ]
+    },
+    {
+      "id": "all-levels",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp -w 5 -c 10",
+          "exit": 0,
+          "stdout": "OK - 3 matching events (Application, source MyApp, last 15m), newest: 2026-12-23 22:57:31 MyApp 1000 (error): Failed | 'events'=3;5;10;0"
+        }
+      ]
+    },
+    {
+      "id": "since",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --since 3s",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, last 3s), newest: 2026-12-23 22:57:32 MyApp 1000 (error): Service crashed | 'events'=1;;0;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --since 3s",
+          "exit": 0,
+          "stdout": "OK - 0 matching events (Application, source MyApp, last 3s) | 'events'=0;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "since-minutes",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --since 60",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, last 1h), newest: 2026-12-23 22:57:36 MyApp 1000 (error): Service crashed | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "source-case",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source myapp",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source myapp, last 15m), newest: 2026-12-23 22:57:37 MyApp 1000 (error): Failed | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "source-several",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --source MyWorker --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching events (Application, source MyApp/MyWorker, last 15m), newest: 2026-12-23 22:57:37 MyWorker 1000 (error): Worker failed | 'events'=2;;0;0\n2026-12-23 22:57:37 MyWorker 1000 (error): Worker failed\n2026-12-23 22:57:37 MyApp 1000 (error): Failed"
+        }
+      ]
+    },
+    {
+      "id": "source-glob",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source 'My*' --source-match glob",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching events (Application, source My*, last 15m), newest: 2026-12-23 22:57:37 MyWorker 1000 (error): Worker failed | 'events'=2;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "source-substring",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source 'Worker' --source-match substring",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source Worker, last 15m), newest: 2026-12-23 22:57:38 MyWorker 1000 (error): Worker failed | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "source-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source '^My(App|Worker)$' --source-match regex",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching events (Application, source ^My(App¦Worker)$, last 15m), newest: 2026-12-23 22:57:38 MyWorker 1000 (error): Worker failed | 'events'=2;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "id-single",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --id 1205",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, id 1205, last 15m), newest: 2026-12-23 22:57:39 MyApp 1205 (error): Transaction was deadlocked | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "id-list-range",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --id 1000-1002,1205 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 3 matching events (Application, source MyApp, id 1000-1002,1205, last 15m), newest: 2026-12-23 22:57:39 MyApp 1205 (error): Error 1205 | 'events'=3;;0;0\n2026-12-23 22:57:39 MyApp 1205 (error): Error 1205\n2026-12-23 22:57:39 MyApp 1002 (error): Error 1002\n2026-12-23 22:57:39 MyApp 1000 (error): Error 1000"
+        }
+      ]
+    },
+    {
+      "id": "id-repeat",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --id 6008 --id 41",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching events (Application, source MyApp, id 6008,41, last 15m), newest: 2026-12-23 22:57:40 MyApp 41 (error): Error 41 | 'events'=2;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --text deadlocked",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, text 'deadlocked', last 15m), newest: 2026-12-23 22:57:40 MyApp 1000 (error): Transaction (Process ID 61) was DEADLOCKED on lock resources | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "text-several",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --text 'disk is full' --text 'low on disk space'",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching events (Application, source MyApp, text 'disk is full' or 'low on disk space', last 15m), newest: 2026-12-23 22:57:40 MyApp 2001 (warning): Volume D: is low on disk space | 'events'=2;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "text-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --regex --text 'timeout after \\d+ ms' -w 2 -c 10",
+          "exit": 1,
+          "stdout": "WARNING - 3 matching events (Application, source MyApp, text 'timeout after \\d+ ms', last 15m), newest: 2026-12-23 22:57:41 MyApp 2000 (warning): timeout after 5000 ms | 'events'=3;2;10;0"
+        }
+      ]
+    },
+    {
+      "id": "text-case",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --text FATAL",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching events (Application, source MyApp, text 'FATAL', last 15m), newest: 2026-12-23 22:57:41 MyApp 1000 (error): non-fatal retry | 'events'=2;;0;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --text FATAL --match-case",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, text 'FATAL', last 15m), newest: 2026-12-23 22:57:41 MyApp 1000 (error): FATAL: out of memory | 'events'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "text-invalid-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --regex --text '(unclosed'",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid regex '(unclosed': regex parse error:     (unclosed     ^ error: unclosed group"
+        }
+      ]
+    },
+    {
+      "id": "alive-missing",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source Backup --text Success --since 26h -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 matching events (Application, source Backup, text 'Success', last 1d 2h) | 'events'=0;;1:;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source Backup --text Success --since 26h -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 matching event (Application, source Backup, text 'Success', last 1d 2h), newest: 2026-12-23 22:57:42 Backup 190 (information): Job Nightly finished with Success | 'events'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "alive-heartbeat",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source Heartbeat --level information --since 15m -c 2:",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source Heartbeat, level information, last 15m), newest: 2026-12-23 22:57:42 Heartbeat 1 (information): alive | 'events'=1;;2:;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source Heartbeat --level information --since 15m -c 2:",
+          "exit": 0,
+          "stdout": "OK - 2 matching events (Application, source Heartbeat, level information, last 15m), newest: 2026-12-23 22:57:43 Heartbeat 1 (information): alive | 'events'=2;;2:;0"
+        }
+      ]
+    },
+    {
+      "id": "channel",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Microsoft-Windows-PowerShell/Operational --id 40961 --since 1m -c 1:",
+          "exit": 0,
+          "stdout": "OK - 32 matching events (Microsoft-Windows-PowerShell/Operational, id 40961, last 1m), newest: 2026-12-23 22:57:42 Microsoft-Windows-PowerShell 40961 (information): PowerShell-Konsole wird gestartet. | 'events'=32;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "unknown-log",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Aplication --level error",
+          "exit": 3,
+          "stdout": "UNKNOWN - event log 'Aplication' not found"
+        }
+      ]
+    },
+    {
+      "id": "security-denied",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Security --level audit-failure --id 4625",
+          "exit": 3,
+          "stdout": "UNKNOWN - access to event log 'Security' denied"
+        }
+      ]
+    },
+    {
+      "id": "incremental",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --level error --incremental --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching event (Application, source MyApp, level error, first run, last 15m), newest: 2026-12-23 22:57:44 MyApp 1000 (error): First crash | 'events'=1;;0;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --level error --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching events (Application, source MyApp, level error, since last run) | 'events'=0;;0;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --level error --incremental --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching event (Application, source MyApp, level error, since last run), newest: 2026-12-23 22:57:44 MyApp 1000 (error): Second crash | 'events'=1;;0;0 'new'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-hold",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --incremental --hold 10s --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event in the last 10s (1 new) (Application, source MyApp, first run, last 15m), newest: 2026-12-23 22:57:45 MyApp 1000 (error): Crash | 'events'=1;;0;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --incremental --hold 10s --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event in the last 10s (0 new) (Application, source MyApp, since last run), newest: 2026-12-23 22:57:45 MyApp 1000 (error): Crash | 'events'=1;;0;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --incremental --hold 10s --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 matching events in the last 10s (0 new) (Application, source MyApp, since last run) | 'events'=0;;0;0 'new'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --incremental --state-file C:\\omni\\state.json -w 1 -c 4",
+          "exit": 0,
+          "stdout": "OK - 0 new matching events (Application, source MyApp, first run, last 15m) | 'events'=0;1;4;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --incremental --state-file C:\\omni\\state.json -w 1 -c 4",
+          "exit": 1,
+          "stdout": "WARNING - 2 new matching events (Application, source MyApp, since last run), newest: 2026-12-23 22:57:56 MyApp 1000 (error): Crash | 'events'=2;1;4;0 'new'=2;;;0"
+        }
+      ]
+    },
+    {
+      "id": "usage-level",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --level fatal",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value 'fatal' for '--level <LEVELS>'\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-id",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --id 5-2",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value '5-2' for '--id <IDS>': invalid ID range '5-2'\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-no-log",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --level error",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: the following required arguments were not provided:\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "skip-weekday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        }
+      ]
+    },
+    {
+      "id": "only-between",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_eventlog --log Application --source MyApp --only-between 19:57-21:57",
+          "exit": 0,
+          "stdout": "OK - check suppressed outside of 19:57-21:57"
+        },
+        {
+          "command": "check_eventlog --log Application --source MyApp --only-between 21:57-23:57",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching event (Application, source MyApp, last 15m), newest: 2026-12-23 22:57:57 MyApp 1000 (error): Failed | 'events'=1;;0;0"
+        }
+      ]
+    }
+  ]
+}

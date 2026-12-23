@@ -1,0 +1,517 @@
+{
+  "plugin": "check_filecontent",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "any-match-critical",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text 'Fatal error'",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching lines in 2 of 2 files ('Fatal error' in C:\\omni\\data\\*.log) | 'lines'=2;;0;0 'files_matched'=2;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app.log:5: 2026-03-07 08:20:00 Fatal error: crash in module billing\nC:\\omni\\data\\worker.log:2: 2026-03-07 05:10:00 Fatal error: out of memory"
+        }
+      ]
+    },
+    {
+      "id": "no-match-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text 'Access violation'",
+          "exit": 0,
+          "stdout": "OK - 0 matching lines in 0 of 2 files ('Access violation' in C:\\omni\\data\\*.log) | 'lines'=0;;0;0 'files_matched'=0;;;0 'files_searched'=2;;;0"
+        }
+      ]
+    },
+    {
+      "id": "case-insensitive",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text error",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 matching lines in 3 of 3 files ('error' in C:\\omni\\data\\*) | 'lines'=5;;0;0 'files_matched'=3;;;0 'files_searched'=3;;;0\nC:\\omni\\data\\app.log:2: 2026-03-07 08:15:12 ERROR disk full on D:\nC:\\omni\\data\\app.log:4: 2026-03-07 08:16:40 error timeout talking to db01\nC:\\omni\\data\\app.log:5: 2026-03-07 08:20:00 Fatal error: crash in module billing\nC:\\omni\\data\\readme.txt:1: In case of an error, call the hotline.\nC:\\omni\\data\\worker.log:2: 2026-03-07 05:10:00 Fatal error: out of memory"
+        }
+      ]
+    },
+    {
+      "id": "several-texts",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' -T 'disk full' -T 'out of memory' -T 'Access violation'",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching lines in 2 of 2 files ('disk full' or 'out of memory' or 'Access violation' in C:\\omni\\data\\*.log) | 'lines'=2;;0;0 'files_matched'=2;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app.log:2: 2026-03-07 08:15:12 ERROR disk full on D:\nC:\\omni\\data\\worker.log:2: 2026-03-07 05:10:00 Fatal error: out of memory"
+        }
+      ]
+    },
+    {
+      "id": "thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text error -w 0 -c 9",
+          "exit": 1,
+          "stdout": "WARNING - 4 matching lines in 2 of 2 files ('error' in C:\\omni\\data\\*.log) | 'lines'=4;0;9;0 'files_matched'=2;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app.log:2: 2026-03-07 08:15:12 ERROR disk full on D:\nC:\\omni\\data\\app.log:4: 2026-03-07 08:16:40 error timeout talking to db01\nC:\\omni\\data\\app.log:5: 2026-03-07 08:20:00 Fatal error: crash in module billing\nC:\\omni\\data\\worker.log:2: 2026-03-07 05:10:00 Fatal error: out of memory"
+        }
+      ]
+    },
+    {
+      "id": "tolerate-some",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text error -w 5 -c 20",
+          "exit": 0,
+          "stdout": "OK - 4 matching lines in 2 of 2 files ('error' in C:\\omni\\data\\*.log) | 'lines'=4;5;20;0 'files_matched'=2;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app.log:2: 2026-03-07 08:15:12 ERROR disk full on D:\nC:\\omni\\data\\app.log:4: 2026-03-07 08:16:40 error timeout talking to db01\nC:\\omni\\data\\app.log:5: 2026-03-07 08:20:00 Fatal error: crash in module billing\nC:\\omni\\data\\worker.log:2: 2026-03-07 05:10:00 Fatal error: out of memory"
+        }
+      ]
+    },
+    {
+      "id": "many-lines",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text ERROR -w 50 -c 150",
+          "exit": 2,
+          "stdout": "CRITICAL - 200 matching lines in 1 of 1 file ('ERROR' in C:\\omni\\data\\*) | 'lines'=200;50;150;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\big.log:25: line 25 ERROR something\nC:\\omni\\data\\big.log:50: line 50 ERROR something\nC:\\omni\\data\\big.log:75: line 75 ERROR something\nC:\\omni\\data\\big.log:100: line 100 ERROR something\nC:\\omni\\data\\big.log:125: line 125 ERROR something\nC:\\omni\\data\\big.log:150: line 150 ERROR something\nC:\\omni\\data\\big.log:175: line 175 ERROR something\nC:\\omni\\data\\big.log:200: line 200 ERROR something\nC:\\omni\\data\\big.log:225: line 225 ERROR something\nC:\\omni\\data\\big.log:250: line 250 ERROR something\nC:\\omni\\data\\big.log:275: line 275 ERROR something\nC:\\omni\\data\\big.log:300: line 300 ERROR something\nC:\\omni\\data\\big.log:325: line 325 ERROR something\nC:\\omni\\data\\big.log:350: line 350 ERROR something\nC:\\omni\\data\\big.log:375: line 375 ERROR something\nC:\\omni\\data\\big.log:400: line 400 ERROR something\nC:\\omni\\data\\big.log:425: line 425 ERROR something\nC:\\omni\\data\\big.log:450: line 450 ERROR something\nC:\\omni\\data\\big.log:475: line 475 ERROR something\nC:\\omni\\data\\big.log:500: line 500 ERROR something\nC:\\omni\\data\\big.log:525: line 525 ERROR something\nC:\\omni\\data\\big.log:550: line 550 ERROR something\nC:\\omni\\data\\big.log:575: line 575 ERROR something\nC:\\omni\\data\\big.log:600: line 600 ERROR something\nC:\\omni\\data\\big.log:625: line 625 ERROR something\nC:\\omni\\data\\big.log:650: line 650 ERROR something\nC:\\omni\\data\\big.log:675: line 675 ERROR something\nC:\\omni\\data\\big.log:700: line 700 ERROR something\nC:\\omni\\data\\big.log:725: line 725 ERROR something\nC:\\omni\\data\\big.log:750: line 750 ERROR something\nC:\\omni\\data\\big.log:775: line 775 ERROR something\nC:\\omni\\data\\big.log:800: line 800 ERROR something\nC:\\omni\\data\\big.log:825: line 825 ERROR something\nC:\\omni\\data\\big.log:850: line 850 ERROR something\nC:\\omni\\data\\big.log:875: line 875 ERROR something\nC:\\omni\\data\\big.log:900: line 900 ERROR something\nC:\\omni\\data\\big.log:925: line 925 ERROR something\nC:\\omni\\data\\big.log:950: line 950 ERROR something\nC:\\omni\\data\\big.log:975: line 975 ERROR something\nC:\\omni\\data\\big.log:1000: line 1000 ERROR something\nC:\\omni\\data\\big.log:1025: line 1025 ERROR something\nC:\\omni\\data\\big.log:1050: line 1050 ERROR something\nC:\\omni\\data\\big.log:1075: line 1075 ERROR something\nC:\\omni\\data\\big.log:1100: line 1100 ERROR something\nC:\\omni\\data\\big.log:1125: line 1125 ERROR something\nC:\\omni\\data\\big.log:1150: line 1150 ERROR something\nC:\\omni\\data\\big.log:1175: line 1175 ERROR something\nC:\\omni\\data\\big.log:1200: line 1200 ERROR something\nC:\\omni\\data\\big.log:1225: line 1225 ERROR something\nC:\\omni\\data\\big.log:1250: line 1250 ERROR something\nC:\\omni\\data\\big.log:1275: line 1275 ERROR something\nC:\\omni\\data\\big.log:1300: line 1300 ERROR something\nC:\\omni\\data\\big.log:1325: line 1325 ERROR something\nC:\\omni\\data\\big.log:1350: line 1350 ERROR something\nC:\\omni\\data\\big.log:1375: line 1375 ERROR something\nC:\\omni\\data\\big.log:1400: line 1400 ERROR something\nC:\\omni\\data\\big.log:1425: line 1425 ERROR something\nC:\\omni\\data\\big.log:1450: line 1450 ERROR something\nC:\\omni\\data\\big.log:1475: line 1475 ERROR something\nC:\\omni\\data\\big.log:1500: line 1500 ERROR something\nC:\\omni\\data\\big.log:1525: line 1525 ERROR something\nC:\\omni\\data\\big.log:1550: line 1550 ERROR something\nC:\\omni\\data\\big.log:1575: line 1575 ERROR something\nC:\\omni\\data\\big.log:1600: line 1600 ERROR something\nC:\\omni\\data\\big.log:1625: line 1625 ERROR something\nC:\\omni\\data\\big.log:1650: line 1650 ERROR something\nC:\\omni\\data\\big.log:1675: line 1675 ERROR something\nC:\\omni\\data\\big.log:1700: line 1700 ERROR something\nC:\\omni\\data\\big.log:1725: line 1725 ERROR something\nC:\\omni\\data\\big.log:1750: line 1750 ERROR something\nC:\\omni\\data\\big.log:1775: line 1775 ERROR something\nC:\\omni\\data\\big.log:1800: line 1800 ERROR something\nC:\\omni\\data\\big.log:1825: line 1825 ERROR something\nC:\\omni\\data\\big.log:1850: line 1850 ERROR something\nC:\\omni\\data\\big.log:1875: line 1875 ERROR something\nC:\\omni\\data\\big.log:1900: line 1900 ERROR something\nC:\\omni\\data\\big.log:1925: line 1925 ERROR something\nC:\\omni\\data\\big.log:1950: line 1950 ERROR something\nC:\\omni\\data\\big.log:1975: line 1975 ERROR something\nC:\\omni\\data\\big.log:2000: line 2000 ERROR something\nC:\\omni\\data\\big.log:2025: line 2025 ERROR something\nC:\\omni\\data\\big.log:2050: line 2050 ERROR something\nC:\\omni\\data\\big.log:2075: line 2075 ERROR something\nC:\\omni\\data\\big.log:2100: line 2100 ERROR something\nC:\\omni\\data\\big.log:2125: line 2125 ERROR something\nC:\\omni\\data\\big.log:2150: line 2150 ERROR something\nC:\\omni\\data\\big.log:2175: line 2175 ERROR something\nC:\\omni\\data\\big.log:2200: line 2200 ERROR something\nC:\\omni\\data\\big.log:2225: line 2225 ERROR something\nC:\\omni\\data\\big.log:2250: line 2250 ERROR something\nC:\\omni\\data\\big.log:2275: line 2275 ERROR something\nC:\\omni\\data\\big.log:2300: line 2300 ERROR something\nC:\\omni\\data\\big.log:2325: line 2325 ERROR something\nC:\\omni\\data\\big.log:2350: line 2350 ERROR something\nC:\\omni\\data\\big.log:2375: line 2375 ERROR something\nC:\\omni\\data\\big.log:2400: line 2400 ERROR something\nC:\\omni\\data\\big.log:2425: line 2425 ERROR something\nC:\\omni\\data\\big.log:2450: line 2450 ERROR something\nC:\\omni\\data\\big.log:2475: line 2475 ERROR something\nC:\\omni\\data\\big.log:2500: line 2500 ERROR something\n... and 100 more matching lines"
+        }
+      ]
+    },
+    {
+      "id": "recursive",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text 'Fatal error'",
+          "exit": 0,
+          "stdout": "OK - 0 matching lines in 0 of 0 files ('Fatal error' in C:\\omni\\data\\*.log) | 'lines'=0;;0;0 'files_matched'=0;;;0 'files_searched'=0;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --recursive --text 'Fatal error'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 2 files ('Fatal error' in C:\\omni\\data\\*.log) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\billing\\app.log:1: Fatal error: crash"
+        }
+      ]
+    },
+    {
+      "id": "success-required",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name job.log --text 'completed successfully' -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 matching lines in 0 of 1 file ('completed successfully' in C:\\omni\\data\\job.log) | 'lines'=0;;1:;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name job.log --text 'completed successfully' -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 matching line in 1 of 1 file ('completed successfully' in C:\\omni\\data\\job.log) | 'lines'=1;;1:;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\job.log:3: 22:30:00 job completed successfully"
+        }
+      ]
+    },
+    {
+      "id": "success-exactly-once",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name job.log --text 'job started' -c 1:1",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching lines in 1 of 1 file ('job started' in C:\\omni\\data\\job.log) | 'lines'=2;;1:1;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\job.log:1: 22:00:00 job started\nC:\\omni\\data\\job.log:3: 23:00:00 job started"
+        }
+      ]
+    },
+    {
+      "id": "success-recent",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name export.log --newer-than 26h --text 'Export finished' -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 matching lines in 0 of 0 files ('Export finished' in C:\\omni\\data\\export.log) | 'lines'=0;;1:;0 'files_matched'=0;;;0 'files_searched'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "match-case",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text ERROR --match-case",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 2 files ('ERROR' in C:\\omni\\data\\*.log) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app.log:2: 2026-03-07 08:15:12 ERROR disk full on D:"
+        }
+      ]
+    },
+    {
+      "id": "regex-start",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --regex --text '^ERR;\\d+' -w 0 -c 10",
+          "exit": 1,
+          "stdout": "WARNING - 2 matching lines in 1 of 1 file ('^ERR;\\d+' in C:\\omni\\data\\*) | 'lines'=2;0;10;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\import.csv:2: ERR;1234;customer unknown\nC:\\omni\\data\\import.csv:5: ERR;77;address missing"
+        }
+      ]
+    },
+    {
+      "id": "regex-http",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --regex --text '\" 5\\d\\d ' -w 1 -c 10",
+          "exit": 1,
+          "stdout": "WARNING - 2 matching lines in 1 of 1 file ('\" 5\\d\\d ' in C:\\omni\\data\\*) | 'lines'=2;1;10;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\access.log:2: 10.0.0.2 - - [07/Mar/2026:10:00:02] \"GET /api HTTP/1.1\" 502 0\nC:\\omni\\data\\access.log:3: 10.0.0.3 - - [07/Mar/2026:10:00:03] \"POST /api HTTP/1.1\" 500 0"
+        }
+      ]
+    },
+    {
+      "id": "regex-any-order",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --regex --text '(?i)(disk.*full|full.*disk)'",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching lines in 1 of 1 file ('(?i)(disk.*full¦full.*disk)' in C:\\omni\\data\\*) | 'lines'=2;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:1: Disk D: is full\nC:\\omni\\data\\app.log:2: full backup written to disk"
+        }
+      ]
+    },
+    {
+      "id": "regex-literal",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text '[ERROR]'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('[ERROR]' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:1: [ERROR] failed"
+        }
+      ]
+    },
+    {
+      "id": "regex-invalid",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --regex --text '['",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid regex '[': regex parse error:     [     ^ error: unclosed character class"
+        }
+      ]
+    },
+    {
+      "id": "utf16-bom",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Größe überschritten'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('Größe überschritten' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\vendor.log:2: Fehler: Größe überschritten"
+        }
+      ]
+    },
+    {
+      "id": "utf16-no-bom",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fehler 42'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('Fehler 42' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\vendor.log:2: Fehler 42"
+        }
+      ]
+    },
+    {
+      "id": "utf16be",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fehler 42'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('Fehler 42' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\vendor.log:2: Fehler 42"
+        }
+      ]
+    },
+    {
+      "id": "utf8-bom",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --regex --text '^Fehler'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('^Fehler' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:1: Fehler beim Start"
+        }
+      ]
+    },
+    {
+      "id": "latin1",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Größe'",
+          "exit": 0,
+          "stdout": "OK - 0 matching lines in 0 of 1 file ('Größe' in C:\\omni\\data\\*) | 'lines'=0;;0;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Größe' --encoding latin1",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('Größe' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\legacy.log:1: Größe überschritten"
+        }
+      ]
+    },
+    {
+      "id": "invalid-bytes",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fehler'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('Fehler' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\mixed.log:2: Fehler: Gr��e"
+        }
+      ]
+    },
+    {
+      "id": "newer-than",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --newer-than 1h --text 'Fatal error'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('Fatal error' in C:\\omni\\data\\*.log) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:5: 2026-03-07 08:20:00 Fatal error: crash in module billing"
+        }
+      ]
+    },
+    {
+      "id": "on-day",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --on-day --text 'Fatal error'",
+          "exit": 0,
+          "stdout": "OK - 0 matching lines in 0 of 1 file ('Fatal error' in C:\\omni\\data\\*) | 'lines'=0;;0;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --on-day --day-offset -1 --text 'Fatal error'",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('Fatal error' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\yesterday.log:1: Fatal error"
+        }
+      ]
+    },
+    {
+      "id": "dated-name",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name 'app_{yyyy-MM-dd}.log' --text 'Fatal error'",
+          "exit": 0,
+          "stdout": "OK - 0 matching lines in 0 of 1 file ('Fatal error' in C:\\omni\\data\\app_2026-12-23.log) | 'lines'=0;;0;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "size-limit",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --smaller-than 1KB --text segfault",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in 1 of 1 file ('segfault' in C:\\omni\\data\\*) | 'lines'=1;;0;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\small.log:1: segfault in worker"
+        }
+      ]
+    },
+    {
+      "id": "missing-dir",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path 'C:\\omni\\data\\gone' --text error",
+          "exit": 2,
+          "stdout": "CRITICAL - directory not found: C:\\omni\\data\\gone"
+        },
+        {
+          "command": "check_filecontent --path 'C:\\omni\\data\\gone' --text error --missing-ok",
+          "exit": 0,
+          "stdout": "OK - directory not found: C:\\omni\\data\\gone"
+        }
+      ]
+    },
+    {
+      "id": "no-files",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text error",
+          "exit": 0,
+          "stdout": "OK - 0 matching lines in 0 of 0 files ('error' in C:\\omni\\data\\*.log) | 'lines'=0;;0;0 'files_matched'=0;;;0 'files_searched'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-basic",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 new matching lines in 2 of 2 files ('Fatal error' in C:\\omni\\data\\*.log, first run) | 'lines'=2;;0;0 'new'=2;;;0 'files_matched'=2;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app.log:5: 2026-03-07 08:20:00 Fatal error: crash in module billing\nC:\\omni\\data\\worker.log:2: 2026-03-07 05:10:00 Fatal error: out of memory"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching lines in 0 of 2 files ('Fatal error' in C:\\omni\\data\\*.log, since last run) | 'lines'=0;;0;0 'new'=0;;;0 'files_matched'=0;;;0 'files_searched'=2;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name '*.log' --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching line in 1 of 2 files ('Fatal error' in C:\\omni\\data\\*.log, since last run) | 'lines'=1;;0;0 'new'=1;;;0 'files_matched'=1;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app.log:6: 2026-03-07 09:00:00 Fatal error: crash in module shipping"
+        }
+      ]
+    },
+    {
+      "id": "incremental-hold",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --hold 10s --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in the last 10s (1 new) in 1 of 1 file ('Fatal error' in C:\\omni\\data\\*, first run) | 'lines'=1;;0;0 'new'=1;;;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:1: Fatal error: crash"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --hold 10s --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching line in the last 10s (0 new) in 0 of 1 file ('Fatal error' in C:\\omni\\data\\*, since last run), newest: C:\\omni\\data\\app.log:1: Fatal error: crash | 'lines'=1;;0;0 'new'=0;;;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --hold 10s --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 matching lines in the last 10s (0 new) in 0 of 1 file ('Fatal error' in C:\\omni\\data\\*, since last run) | 'lines'=0;;0;0 'new'=0;;;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-truncated",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching lines in 0 of 1 file ('Fatal error' in C:\\omni\\data\\*, first run) | 'lines'=0;;0;0 'new'=0;;;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching line in 1 of 1 file ('Fatal error' in C:\\omni\\data\\*, since last run) | 'lines'=1;;0;0 'new'=1;;;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:1: Fatal error"
+        }
+      ]
+    },
+    {
+      "id": "incremental-rotated",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name app.log --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching lines in 0 of 1 file ('Fatal error' in C:\\omni\\data\\app.log, first run) | 'lines'=0;;0;0 'new'=0;;;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --name app.log --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching line in 1 of 1 file ('Fatal error' in C:\\omni\\data\\app.log, since last run) | 'lines'=1;;0;0 'new'=1;;;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:1: new log, first line: Fatal error"
+        }
+      ]
+    },
+    {
+      "id": "incremental-partial-line",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching lines in 0 of 1 file ('Fatal error' in C:\\omni\\data\\*, first run) | 'lines'=0;;0;0 'new'=0;;;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching line in 1 of 1 file ('Fatal error' in C:\\omni\\data\\*, since last run) | 'lines'=1;;0;0 'new'=1;;;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app.log:2: Fatal error: crash"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching lines in 0 of 1 file ('Fatal error' in C:\\omni\\data\\*, since last run) | 'lines'=0;;0;0 'new'=0;;;0 'files_matched'=0;;;0 'files_searched'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-new-file",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text Exception --incremental --state-file C:\\omni\\state.json -w 0 -c 9",
+          "exit": 1,
+          "stdout": "WARNING - 1 new matching line in 1 of 1 file ('Exception' in C:\\omni\\data\\*, first run) | 'lines'=1;0;9;0 'new'=1;;;0 'files_matched'=1;;;0 'files_searched'=1;;;0\nC:\\omni\\data\\app_1.log:1: yesterday: Exception"
+        },
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text Exception --incremental --state-file C:\\omni\\state.json -w 0 -c 9",
+          "exit": 1,
+          "stdout": "WARNING - 2 new matching lines in 1 of 2 files ('Exception' in C:\\omni\\data\\*, since last run) | 'lines'=2;0;9;0 'new'=2;;;0 'files_matched'=1;;;0 'files_searched'=2;;;0\nC:\\omni\\data\\app_2.log:1: today: Exception\nC:\\omni\\data\\app_2.log:2: today: Exception again"
+        }
+      ]
+    },
+    {
+      "id": "usage-no-text",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: the following required arguments were not provided:\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-t-is-timeout",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data -t error",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: the following required arguments were not provided:\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-bad-encoding",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text x --encoding cp850",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value 'cp850' for '--encoding <ENCODING>'\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "skip-weekday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'connection lost' --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        }
+      ]
+    },
+    {
+      "id": "only-between",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_filecontent --path C:\\omni\\data --text 'Fatal error' --only-between 19:57-21:57",
+          "exit": 0,
+          "stdout": "OK - check suppressed outside of 19:57-21:57"
+        }
+      ]
+    }
+  ]
+}

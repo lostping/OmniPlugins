@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniPlugins Icons</title>
+<style>
+  :root { --bg: #f4f5f7; --card: #ffffff; --text: #1f2328; --muted: #5b6370; --line: #d8dce2; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181c; --card: #22252b; --text: #e6e8eb; --muted: #9aa2ad; --line: #353a42; }
+  }
+  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 20px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  figure { margin: 0; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .sizes { display: flex; align-items: flex-end; gap: 16px; }
+  .sizes img:nth-child(-n+2) { image-rendering: pixelated; }
+  figcaption { margin-top: 12px; display: flex; flex-direction: column; }
+  figcaption span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>OmniPlugins Icons</h1>
+  <p>Je Icon 16 px, 32 px und 256 px (verkleinert auf 128 px). Erzeugt mit <code>cargo run -p xtask -- icons</code>.</p>
+  <div class="grid">
+    <figure>
+      <div class="sizes">
+        <img src="png/check_cluster-16.png" width="16" height="16" alt="check_cluster 16 px">
+        <img src="png/check_cluster-32.png" width="32" height="32" alt="check_cluster 32 px">
+        <img src="png/check_cluster-256.png" width="128" height="128" alt="check_cluster 256 px">
+      </div>
+      <figcaption><code>check_cluster</code><span>drei verbundene Knoten</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_disk-16.png" width="16" height="16" alt="check_disk 16 px">
+        <img src="png/check_disk-32.png" width="32" height="32" alt="check_disk 32 px">
+        <img src="png/check_disk-256.png" width="128" height="128" alt="check_disk 256 px">
+      </div>
+      <figcaption><code>check_disk</code><span>Festplatte mit Füllstand</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_eventlog-16.png" width="16" height="16" alt="check_eventlog 16 px">
+        <img src="png/check_eventlog-32.png" width="32" height="32" alt="check_eventlog 32 px">
+        <img src="png/check_eventlog-256.png" width="128" height="128" alt="check_eventlog 256 px">
+      </div>
+      <figcaption><code>check_eventlog</code><span>Liste mit Ausrufezeichen</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_file-16.png" width="16" height="16" alt="check_file 16 px">
+        <img src="png/check_file-32.png" width="32" height="32" alt="check_file 32 px">
+        <img src="png/check_file-256.png" width="128" height="128" alt="check_file 256 px">
+      </div>
+      <figcaption><code>check_file</code><span>Dokument</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_filecontent-16.png" width="16" height="16" alt="check_filecontent 16 px">
+        <img src="png/check_filecontent-32.png" width="32" height="32" alt="check_filecontent 32 px">
+        <img src="png/check_filecontent-256.png" width="128" height="128" alt="check_filecontent 256 px">
+      </div>
+      <figcaption><code>check_filecontent</code><span>Dokument mit Lupe</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_journal-16.png" width="16" height="16" alt="check_journal 16 px">
+        <img src="png/check_journal-32.png" width="32" height="32" alt="check_journal 32 px">
+        <img src="png/check_journal-256.png" width="128" height="128" alt="check_journal 256 px">
+      </div>
+      <figcaption><code>check_journal</code><span>Buch mit Lesezeichen</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_perfcounter-16.png" width="16" height="16" alt="check_perfcounter 16 px">
+        <img src="png/check_perfcounter-32.png" width="32" height="32" alt="check_perfcounter 32 px">
+        <img src="png/check_perfcounter-256.png" width="128" height="128" alt="check_perfcounter 256 px">
+      </div>
+      <figcaption><code>check_perfcounter</code><span>Kurvendiagramm</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_process-16.png" width="16" height="16" alt="check_process 16 px">
+        <img src="png/check_process-32.png" width="32" height="32" alt="check_process 32 px">
+        <img src="png/check_process-256.png" width="128" height="128" alt="check_process 256 px">
+      </div>
+      <figcaption><code>check_process</code><span>Zahnrad</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_service-16.png" width="16" height="16" alt="check_service 16 px">
+        <img src="png/check_service-32.png" width="32" height="32" alt="check_service 32 px">
+        <img src="png/check_service-256.png" width="128" height="128" alt="check_service 256 px">
+      </div>
+      <figcaption><code>check_service</code><span>Zahnrad mit Play-Dreieck</span></figcaption>
+    </figure>
+    <figure>
+      <div class="sizes">
+        <img src="png/check_window-16.png" width="16" height="16" alt="check_window 16 px">
+        <img src="png/check_window-32.png" width="32" height="32" alt="check_window 32 px">
+        <img src="png/check_window-256.png" width="128" height="128" alt="check_window 256 px">
+      </div>
+      <figcaption><code>check_window</code><span>Fenster mit Titelleiste</span></figcaption>
+    </figure>
+  </div>
+</body>
+</html>

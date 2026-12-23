@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for a new option or check
+labels: [enhancement]
+body:
+  - type: textarea
+    id: situation
+    attributes:
+      label: What do you want to monitor?
+      description: The situation, and why the existing options are not enough
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it look?
+      description: For example the command line and its output

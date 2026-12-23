@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>check_journal – Buch mit Lesezeichen</title>
+  <!-- frame: lostping dark grey, border in the plugin accent colour -->
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="#2B2F36" stroke="#F97316" stroke-width="14"/>
+  <!-- symbol (white) -->
+  <rect x="46" y="36" width="96" height="116" rx="10" fill="#FFFFFF"/>
+  <rect x="46" y="36" width="18" height="116" rx="8" fill="#C9CED6"/>
+  <g fill="#2B2F36"><rect x="76" y="80" width="50" height="8" rx="4"/><rect x="76" y="98" width="40" height="8" rx="4"/><rect x="76" y="116" width="46" height="8" rx="4"/></g>
+  <path d="M110 36 H130 V70 L120 62 L110 70 Z" fill="#F97316"/>
+  <!-- lostping ping dot with two signal arcs, same place on every icon -->
+  <g fill="none" stroke="#0077DD" stroke-width="12" stroke-linecap="round">
+    <path d="M168 198 A30 30 0 0 1 198 168"/>
+    <path d="M148 198 A50 50 0 0 1 198 148"/>
+  </g>
+  <circle cx="198" cy="198" r="14" fill="#0077DD"/>
+</svg>

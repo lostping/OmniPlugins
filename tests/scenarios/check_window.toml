@@ -1,0 +1,416 @@
+plugin = "check_window"
+title = "check_window scenarios"
+intro = """
+`check_window` finds open windows and dialogs by title, dialog text, window class or process. It
+is meant for programs that write no logs and can only be watched through their windows. See
+[check_window](../check_window.md) for the full option reference.
+
+The scenarios use a small test program `legacy.exe` (a Windows Forms program built by
+`tests/scenarios/helpers/make-legacy.ps1`). It can show a main window, an error message box or
+an invisible window. The user name is shown as `svc_monitor`.
+"""
+platforms = ["windows"]
+
+[fixture.main]
+describe = "`legacy.exe` with its main window *Legacy App v2.3 - Connected* (with the label *Status: connected*)."
+[[fixture.main.step]]
+run = "& '{helpers}\\make-legacy.ps1' -OutDir '{dir}'"
+[[fixture.main.step]]
+spawn = "legacy main 'Legacy App v2.3 - Connected'"
+[[fixture.main.step]]
+sleep = "2s"
+
+[fixture.error]
+describe = """
+`legacy.exe` with its main window *Legacy App v2.3 - Connected* and an error message box with the
+title *Legacy App* and the text *Fatal error 42 at 0x0040* (a standard dialog, class `#32770`).
+"""
+[[fixture.error.step]]
+run = "& '{helpers}\\make-legacy.ps1' -OutDir '{dir}'"
+[[fixture.error.step]]
+spawn = "legacy main 'Legacy App v2.3 - Connected'"
+[[fixture.error.step]]
+spawn = "legacy dialog 'Legacy App' 'Fatal error 42 at 0x0040'"
+[[fixture.error.step]]
+sleep = "2s"
+
+[fixture.program]
+describe = "the test program `legacy.exe`, not started yet."
+[[fixture.program.step]]
+run = "& '{helpers}\\make-legacy.ps1' -OutDir '{dir}'"
+
+# ---------------------------------------------------------------------------------------------
+# Is the program open?
+
+[[scenario]]
+id = "process-open"
+group = "Is the program open?"
+title = "A window of the program must be open"
+explain = """
+`--process legacy -c 1:` requires at least one window of `legacy.exe` (`.exe` is optional). The
+status line names the session and the first window found.
+"""
+fixture = "main"
+[[scenario.step]]
+check = "check_window --process legacy -c 1:"
+exit = 0
+expect = ["OK - 1 window matches process 'legacy' (session {session} ({user})): 'Legacy App v2.3 - Connected' of legacy.exe", "'windows'=1;;1:;0"]
+
+[[scenario]]
+id = "process-closed"
+group = "Is the program open?"
+title = "The program is not running"
+explain = "Without a matching window the check is CRITICAL: the program was closed or has crashed."
+fixture = "program"
+[[scenario.step]]
+check = "check_window --process legacy -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 windows match process 'legacy'"]
+
+[[scenario]]
+id = "list"
+group = "Is the program open?"
+title = "Show the matching windows"
+explain = """
+`--list` shows every matching window: session, process ID, program, window class in brackets,
+title in quotes and the text inside the window.
+"""
+fixture = "main"
+[[scenario.step]]
+check = "check_window --process legacy -c 1: --list"
+exit = 0
+expect = ["legacy.exe [WindowsForms10.Window.", "'Legacy App v2.3 - Connected': Status: connected"]
+
+[[scenario]]
+id = "title"
+group = "Is the program open?"
+title = "Find the window by its title"
+explain = "`--title` matches part of the window title, without regard to case."
+fixture = "main"
+[[scenario.step]]
+check = "check_window --title 'legacy app' -c 1:"
+exit = 0
+expect = ["OK - 1 window matches title 'legacy app'"]
+
+[[scenario]]
+id = "title-and-process"
+group = "Is the program open?"
+title = "Title and program together"
+explain = """
+All filters must match. The main window must say *Connected*; when the program loses its
+connection and the title changes to *Disconnected*, the check is CRITICAL.
+"""
+fixture = "program"
+[[scenario.step]]
+spawn = "legacy main 'Legacy App v2.3 - Disconnected'"
+say = "`legacy.exe` runs, but its title says *Legacy App v2.3 - Disconnected*."
+[[scenario.step]]
+sleep = "2s"
+hidden = true
+[[scenario.step]]
+check = "check_window --process legacy --title 'Legacy App v2.3 - Connected' -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 windows match title 'Legacy App v2.3 - Connected' and process 'legacy'"]
+
+[[scenario]]
+id = "title-regex"
+group = "Is the program open?"
+title = "A title that changes"
+explain = "With `--match regex`, `^Legacy App v\\d+\\.\\d+` matches the title for any version number."
+fixture = "main"
+[[scenario.step]]
+check = "check_window --process legacy --title '^Legacy App v\\d+\\.\\d+' --match regex -c 1:"
+exit = 0
+expect = ["OK - 1 window matches"]
+
+[[scenario]]
+id = "title-exact"
+group = "Is the program open?"
+title = "The exact title"
+explain = "`--match exact` requires the whole title; part of it is not enough."
+fixture = "main"
+[[scenario.step]]
+check = "check_window --title 'Legacy App' --match exact -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 windows match"]
+[[scenario.step]]
+check = "check_window --title 'Legacy App v2.3 - Connected' --match exact -c 1:"
+exit = 0
+expect = ["OK - 1 window matches"]
+
+[[scenario]]
+id = "exactly-one"
+group = "Is the program open?"
+title = "Exactly one main window"
+explain = "`-c 1:1` requires exactly one window. A program started twice by mistake is CRITICAL."
+fixture = "main"
+[[scenario.step]]
+spawn = "legacy main 'Legacy App v2.3 - Connected'"
+say = "The program is started a second time:"
+[[scenario.step]]
+sleep = "2s"
+hidden = true
+[[scenario.step]]
+check = "check_window --title 'Legacy App v2.3' -c 1:1"
+exit = 2
+expect = ["CRITICAL - 2 windows match"]
+
+# ---------------------------------------------------------------------------------------------
+# Error dialogs
+
+[[scenario]]
+id = "dialog-class"
+group = "Error dialogs must not be open"
+title = "Any standard dialog of the program"
+explain = """
+Message boxes and most dialogs have the window class `#32770`. `-c 0` makes every such dialog of
+the program CRITICAL.
+"""
+fixture = "error"
+[[scenario.step]]
+check = "check_window --process legacy --class '#32770' -c 0 --list"
+exit = 2
+expect = ["CRITICAL - 1 window matches class '#32770' and process 'legacy'", "[#32770] 'Legacy App': OK Fatal error 42 at 0x0040"]
+
+[[scenario]]
+id = "dialog-none"
+group = "Error dialogs must not be open"
+title = "No dialog open"
+explain = "As long as only the main window is open, the dialog check is OK."
+fixture = "main"
+[[scenario.step]]
+check = "check_window --process legacy --class '#32770' -c 0"
+exit = 0
+expect = ["OK - 0 windows match"]
+
+[[scenario]]
+id = "dialog-text"
+group = "Error dialogs must not be open"
+title = "A dialog with a certain message"
+explain = """
+`--text` searches the text inside the window: the message, labels and buttons. This also finds
+dialogs whose title says nothing.
+"""
+fixture = "error"
+[[scenario.step]]
+check = "check_window --class '#32770' --text 'fatal error' -c 0"
+exit = 2
+expect = ["CRITICAL - 1 window matches text 'fatal error' and class '#32770'"]
+
+[[scenario]]
+id = "dialog-regex"
+group = "Error dialogs must not be open"
+title = "One of several messages"
+explain = "A regular expression lists several possible messages."
+fixture = "error"
+[[scenario.step]]
+check = "check_window --process legacy --text '(access violation|out of memory|fatal)' --match regex -c 0"
+exit = 2
+expect = ["CRITICAL - 1 window matches"]
+
+[[scenario]]
+id = "dialog-count"
+group = "Error dialogs must not be open"
+title = "Warn at one dialog, critical from several"
+explain = "`-w 0 -c 1`: one open dialog is a WARNING, two or more CRITICAL."
+fixture = "error"
+[[scenario.step]]
+check = "check_window --process legacy --class '#32770' -w 0 -c 1"
+exit = 1
+expect = ["WARNING - 1 window matches"]
+[[scenario.step]]
+spawn = "legacy dialog 'Legacy App' 'Connection lost'"
+say = "A second message box opens:"
+[[scenario.step]]
+sleep = "2s"
+hidden = true
+[[scenario.step]]
+check = "check_window --process legacy --class '#32770' -w 0 -c 1"
+exit = 2
+expect = ["CRITICAL - 2 windows match"]
+
+# ---------------------------------------------------------------------------------------------
+# Exclusions, hidden windows, case
+
+[[scenario]]
+id = "exclude"
+group = "Exclusions and hidden windows"
+title = "Ignore a splash screen"
+explain = """
+While the program starts it shows a splash screen. `--exclude Splash` ignores windows with this
+title, so only the real main window counts.
+"""
+fixture = "program"
+[[scenario.step]]
+spawn = "legacy main 'Legacy App - Splash'"
+say = "Only the splash screen *Legacy App - Splash* is open."
+[[scenario.step]]
+sleep = "2s"
+hidden = true
+[[scenario.step]]
+check = "check_window --process legacy --exclude Splash -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 windows match"]
+
+[[scenario]]
+id = "hidden"
+group = "Exclusions and hidden windows"
+title = "A program that runs hidden"
+explain = """
+Some programs run in the tray without a visible window. Invisible windows are ignored by
+default; `--include-hidden` counts them too.
+"""
+fixture = "program"
+[[scenario.step]]
+spawn = "legacy hidden 'Legacy Tray'"
+say = "`legacy.exe` runs with an invisible window *Legacy Tray*."
+[[scenario.step]]
+sleep = "2s"
+hidden = true
+[[scenario.step]]
+check = "check_window --title 'Legacy Tray' -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 windows match"]
+[[scenario.step]]
+check = "check_window --title 'Legacy Tray' --include-hidden -c 1:"
+exit = 0
+expect = ["OK - 1 window matches"]
+
+[[scenario]]
+id = "case-sensitive"
+group = "Exclusions and hidden windows"
+title = "Exact case"
+explain = "`--case-sensitive` distinguishes `LEGACY` from `Legacy`."
+fixture = "main"
+[[scenario.step]]
+check = "check_window --title LEGACY -c 1:"
+exit = 0
+expect = ["OK - 1 window matches"]
+[[scenario.step]]
+check = "check_window --title LEGACY --case-sensitive -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 windows match"]
+
+# ---------------------------------------------------------------------------------------------
+# Sessions
+
+[[scenario]]
+id = "session-own"
+group = "Sessions"
+title = "One specific session"
+explain = "`--session` limits the search to one session, given by its number (here the session of the test user)."
+fixture = "main"
+[[scenario.step]]
+check = "check_window --process legacy --session {session} -c 1:"
+exit = 0
+expect = ["OK - 1 window matches"]
+
+[[scenario]]
+id = "session-console"
+group = "Sessions"
+title = "Only the console session"
+explain = """
+`--session console` only searches the session at the physical screen. Here the user works over
+remote desktop and nobody is logged on at the console, so there is nothing to check: UNKNOWN
+(see `--no-session`).
+"""
+requires = "empty-console"
+fixture = "main"
+[[scenario.step]]
+check = "check_window --process legacy --session console -c 1:"
+exit = 3
+expect = ["UNKNOWN - no user is logged on, no windows to check"]
+
+[[scenario]]
+id = "session-missing"
+group = "Sessions"
+title = "A session without a user"
+explain = "A session number without a logged-on user cannot be checked: UNKNOWN."
+fixture = "main"
+[[scenario.step]]
+check = "check_window --process legacy --session 99 -c 1:"
+exit = 3
+expect = ["UNKNOWN - session 99 has no logged-on user"]
+
+[[scenario]]
+id = "no-session"
+group = "Sessions"
+title = "Nobody logged on at all"
+explain = """
+If no user is logged on, a program that needs a desktop cannot run. `--no-session critical` reports
+this as CRITICAL instead of the default UNKNOWN.
+"""
+manual = "it needs a machine on which no user is logged on, so it cannot run inside the user's own session."
+[[scenario.step]]
+check = "check_window --process legacy --no-session critical -c 1:"
+exit = 2
+
+[[scenario]]
+id = "agent-service"
+group = "Sessions"
+title = "Run by the Icinga agent as a service"
+explain = """
+The Icinga agent runs as LocalSystem in session 0, which cannot see user windows. The check then
+starts a short-lived helper in every user session and collects the windows from there. To test
+this by hand: `psexec -s check_window.exe --process explorer -c 1: --list`.
+"""
+manual = "it needs LocalSystem rights (a service or psexec -s from an administrator console)."
+[[scenario.step]]
+check = "check_window --process explorer -c 1: --list"
+exit = 0
+
+# ---------------------------------------------------------------------------------------------
+# Finding the right filters
+
+[[scenario]]
+id = "find-filters"
+group = "Finding title, class and text"
+title = "List every window to find the right filters"
+explain = """
+`--list -v` lists all windows of all sessions with class, title and text; matching ones are marked
+with `*`. Use it once to find out what to put into `--title`, `--class` or `--text`. (The output
+lists every window of the test machine, so it is not shown here.)
+"""
+fixture = "error"
+[[scenario.step]]
+check = "check_window --process legacy -c 0: --list -v"
+exit = 0
+expect = ["* session {session} pid ", "legacy.exe [#32770] 'Legacy App': OK Fatal error 42 at 0x0040"]
+show_output = false
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options and time restrictions
+
+[[scenario]]
+id = "usage-thresholds"
+group = "Wrong options"
+title = "Thresholds are required"
+explain = """
+Without `-w`/`-c` it is unclear whether the window must be open or must not be open, so the check
+refuses to guess and explains both forms.
+"""
+[[scenario.step]]
+check = "check_window --process legacy"
+exit = 3
+expect = ["UNKNOWN - set -w and/or -c: '-c 1:' = window must be open, '-c 0' = window must not be open"]
+
+[[scenario]]
+id = "usage-regex"
+group = "Wrong options"
+title = "Invalid regular expression"
+explain = "An invalid expression is UNKNOWN."
+[[scenario.step]]
+check = "check_window --title '(' --match regex -c 1:"
+exit = 3
+expect = ["UNKNOWN"]
+
+[[scenario]]
+id = "skip-weekday"
+group = "Checking only at certain times"
+title = "Only on working days"
+explain = "The program only has to run on working days. On skipped days the check reports OK (the scenario skips today)."
+fixture = "program"
+[[scenario.step]]
+check = "check_window --process legacy -c 1: --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]

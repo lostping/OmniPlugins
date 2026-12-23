@@ -1,0 +1,9 @@
+# Windows: link the C runtime statically, so the plugins run without the Visual C++
+# Redistributable on the servers. Hardening: Control Flow Guard, and DLLs the program is
+# linked to are loaded from System32 only (0x800), never from the directory of the plugin.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = [
+    "-C", "target-feature=+crt-static",
+    "-C", "control-flow-guard",
+    "-C", "link-arg=/DEPENDENTLOADFLAG:0x800",
+]

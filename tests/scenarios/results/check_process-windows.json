@@ -1,0 +1,335 @@
+{
+  "plugin": "check_process",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "running",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker",
+          "exit": 0,
+          "stdout": "OK - 1 process matches name 'omni-worker' (4.14 MiB, 0% CPU) | 'count'=1;;1:;0 'memory'=4337664B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "not-running",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 processes match name 'omni-worker' (0 B, 0% CPU) | 'count'=0;;1:;0 'memory'=0B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --list",
+          "exit": 0,
+          "stdout": "OK - 1 process matches name 'omni-worker' (4.13 MiB, 0% CPU) | 'count'=1;;1:;0 'memory'=4333568B;;;0 'cpu'=0%;;;0;100\npid 14656 [svc_monitor] omni-worker.exe: C:\\omni\\data\\omni-worker.exe helper sleep 120 --queue high (4.13 MiB, 0.00% CPU)"
+        }
+      ]
+    },
+    {
+      "id": "substring",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker",
+          "exit": 0,
+          "stdout": "OK - 4 processes match name 'omni-worker' (16.54 MiB, 0% CPU) | 'count'=4;;1:;0 'memory'=17346560B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "exact",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --match exact",
+          "exit": 0,
+          "stdout": "OK - 3 processes match name 'omni-worker' (12.41 MiB, 0% CPU) | 'count'=3;;1:;0 'memory'=13017088B;;;0 'cpu'=0%;;;0;100"
+        },
+        {
+          "command": "check_process --name omni-worker.exe --match exact",
+          "exit": 0,
+          "stdout": "OK - 3 processes match name 'omni-worker.exe' (12.41 MiB, 0% CPU) | 'count'=3;;1:;0 'memory'=13017088B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "cmdline",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --cmdline 'queue high' --list",
+          "exit": 0,
+          "stdout": "OK - 1 process matches name 'omni-worker' and cmdline 'queue high' (4.14 MiB, 0% CPU) | 'count'=1;;1:;0 'memory'=4337664B;;;0 'cpu'=0%;;;0;100\npid 28452 [svc_monitor] omni-worker.exe: C:\\omni\\data\\omni-worker.exe helper sleep 120 --queue high (4.14 MiB, 0.00% CPU)"
+        }
+      ]
+    },
+    {
+      "id": "exactly-one",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --match exact -c 1:1",
+          "exit": 0,
+          "stdout": "OK - 1 process matches name 'omni-worker' (4.14 MiB, 0% CPU) | 'count'=1;;1:1;0 'memory'=4337664B;;;0 'cpu'=0%;;;0;100"
+        },
+        {
+          "command": "check_process --name omni-worker --match exact -c 1:1",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 processes match name 'omni-worker' (8.27 MiB, 0% CPU) | 'count'=2;;1:1;0 'memory'=8671232B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "worker-band",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --match exact -w 4:8 -c 1:10",
+          "exit": 1,
+          "stdout": "WARNING - 3 processes match name 'omni-worker' (12.41 MiB, 0% CPU) | 'count'=3;4:8;1:10;0 'memory'=13008896B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "must-not-run",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker -c 0",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 process matches name 'omni-worker' (4.14 MiB, 0% CPU) | 'count'=1;;0;0 'memory'=4337664B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "must-not-run-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 processes match name 'omni-worker' (0 B, 0% CPU) | 'count'=0;;0;0 'memory'=0B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "at-most",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --match exact -w 1 -c 2",
+          "exit": 2,
+          "stdout": "CRITICAL - 3 processes match name 'omni-worker' (12.41 MiB, 0% CPU) | 'count'=3;1;2;0 'memory'=13012992B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "path-glob",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --path 'C:\\omni\\data\\*' --match glob",
+          "exit": 0,
+          "stdout": "OK - 1 process matches path 'C:\\omni\\data\\*' (4.13 MiB, 0% CPU) | 'count'=1;;1:;0 'memory'=4333568B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "path-exact",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --path 'C:\\omni\\data\\OMNI-WORKER.EXE' --match exact",
+          "exit": 0,
+          "stdout": "OK - 1 process matches path 'C:\\omni\\data\\OMNI-WORKER.EXE' (4.14 MiB, 0% CPU) | 'count'=1;;1:;0 'memory'=4341760B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "user",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --user svc_monitor",
+          "exit": 0,
+          "stdout": "OK - 1 process matches name 'omni-worker' and user 'svc_monitor' (4.13 MiB, 0% CPU) | 'count'=1;;1:;0 'memory'=4333568B;;;0 'cpu'=0%;;;0;100"
+        },
+        {
+          "command": "check_process --name omni-worker --user nobody_here",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 processes match name 'omni-worker' and user 'nobody_here' (0 B, 0% CPU) | 'count'=0;;1:;0 'memory'=0B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "exclude",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --cmdline queue --exclude test --list",
+          "exit": 0,
+          "stdout": "OK - 2 processes match cmdline 'queue' (8.26 MiB, 0% CPU) | 'count'=2;;1:;0 'memory'=8663040B;;;0 'cpu'=0%;;;0;100\npid 4824 [svc_monitor] omni-worker.exe: C:\\omni\\data\\omni-worker.exe helper sleep 120 --queue low (4.13 MiB, 0.00% CPU)\npid 36816 [svc_monitor] omni-worker.exe: C:\\omni\\data\\omni-worker.exe helper sleep 120 --queue high (4.13 MiB, 0.00% CPU)"
+        }
+      ]
+    },
+    {
+      "id": "regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --cmdline 'queue (high|low)' --match regex -w 2: -c 1:",
+          "exit": 0,
+          "stdout": "OK - 2 processes match cmdline 'queue (high¦low)' (8.28 MiB, 0% CPU) | 'count'=2;2:;1:;0 'memory'=8679424B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "case-sensitive",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name OMNI-WORKER",
+          "exit": 0,
+          "stdout": "OK - 1 process matches name 'OMNI-WORKER' (4.14 MiB, 0% CPU) | 'count'=1;;1:;0 'memory'=4337664B;;;0 'cpu'=0%;;;0;100"
+        },
+        {
+          "command": "check_process --name OMNI-WORKER --case-sensitive",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 processes match name 'OMNI-WORKER' (0 B, 0% CPU) | 'count'=0;;1:;0 'memory'=0B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "and",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker-2 --cmdline 'queue high'",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 processes match name 'omni-worker-2' and cmdline 'queue high' (0 B, 0% CPU) | 'count'=0;;1:;0 'memory'=0B;;;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-hog --metric memory -w 100MB -c 1GB --list",
+          "exit": 1,
+          "stdout": "WARNING - 1 process matches name 'omni-hog' (204.14 MiB, 0% CPU) | 'count'=1;;;0 'memory'=214056960B;100000000;1000000000;0 'cpu'=0%;;;0;100\npid 16540 [svc_monitor] omni-hog.exe: C:\\omni\\data\\omni-hog.exe helper hog 200 120 (204.14 MiB, 0.00% CPU)"
+        }
+      ]
+    },
+    {
+      "id": "memory-sum",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-hog --metric memory -w 150MiB -c 500MiB",
+          "exit": 1,
+          "stdout": "WARNING - 2 processes match name 'omni-hog' (208.28 MiB, 0% CPU) | 'count'=2;;;0 'memory'=218394624B;157286400;524288000;0 'cpu'=0%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "cpu",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-burn --metric cpu -w 2 -c 50",
+          "exit": 1,
+          "stdout": "WARNING - 1 process matches name 'omni-burn' (4.13 MiB, 8.33% CPU) | 'count'=1;;;0 'memory'=4333568B;;;0 'cpu'=8.33%;2;50;0;100"
+        }
+      ]
+    },
+    {
+      "id": "cpu-sample",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-burn --metric cpu --cpu-sample 2s -w 2 -c 50",
+          "exit": 1,
+          "stdout": "WARNING - 1 process matches name 'omni-burn' (4.13 MiB, 8.27% CPU) | 'count'=1;;;0 'memory'=4333568B;;;0 'cpu'=8.27%;2;50;0;100"
+        }
+      ]
+    },
+    {
+      "id": "cpu-idle",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --metric cpu -w 2 -c 50",
+          "exit": 0,
+          "stdout": "OK - 1 process matches name 'omni-worker' (4.13 MiB, 0% CPU) | 'count'=1;;;0 'memory'=4333568B;;;0 'cpu'=0%;2;50;0;100"
+        }
+      ]
+    },
+    {
+      "id": "total",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process -w 5000 -c 10000",
+          "exit": 0,
+          "stdout": "OK - 368 processes match all processes (17.98 GiB, 5.25% CPU) | 'count'=368;5000;10000;0 'memory'=19305381888B;;;0 'cpu'=5.25%;;;0;100"
+        }
+      ]
+    },
+    {
+      "id": "usage-metric",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name x --metric disk",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value 'disk' for '--metric <METRIC>'\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name '(' --match regex",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid regex '(': regex parse error:     (     ^ error: unclosed group"
+        }
+      ]
+    },
+    {
+      "id": "usage-memory-unit",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name x --metric memory -c 2G",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid threshold range '2G': end '2G': invalid size unit 'G' in '2G' (ambiguous: use GB for 1000-based or GiB for 1024-based)"
+        }
+      ]
+    },
+    {
+      "id": "skip-weekday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_process --name omni-worker --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        }
+      ]
+    }
+  ]
+}

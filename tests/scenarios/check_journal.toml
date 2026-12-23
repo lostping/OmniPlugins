@@ -1,0 +1,543 @@
+plugin = "check_journal"
+title = "check_journal scenarios"
+intro = """
+`check_journal` counts matching entries in the systemd journal within a time window, the Linux
+counterpart of check_eventlog. See [check_journal](../check_journal.md) for the full option
+reference.
+
+The scenarios run in a Fedora container with systemd. They write their own entries with
+`logger` (identifier `myapp`, `backup`, …) and start short test services `shop-*` with
+`systemd-run`, so other entries of the system do not interfere.
+"""
+platforms = ["linux"]
+
+# ---------------------------------------------------------------------------------------------
+# Errors of a service
+
+[[scenario]]
+id = "unit-error"
+group = "Errors of a service"
+title = "Any error of a service is critical"
+explain = """
+`--unit` selects the messages of one systemd service, `--priority err` errors and worse. Without
+`-w`/`-c` every match is CRITICAL. The status line shows the newest entry.
+"""
+[[scenario.step]]
+run = "systemd-run -q --wait --unit=shop-api{uniq} sh -c 'echo \"<6>listening on port 8080\"; echo \"<3>database connection failed\"'"
+say = "The service `shop-api` logs *listening on port 8080* (info) and *database connection failed* (error)."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --unit shop-api{uniq} --priority err"
+exit = 2
+expect = ["CRITICAL - 1 matching entry (unit shop-api{uniq}, priority err or higher, last 15m), newest: ", "(err): database connection failed"]
+
+[[scenario]]
+id = "no-entries"
+group = "Errors of a service"
+title = "No error, everything is fine"
+explain = "Without matching entries in the time window the check is OK."
+[[scenario.step]]
+run = "systemd-run -q --wait --unit=shop-api{uniq} sh -c 'echo \"<6>listening on port 8080\"'"
+say = "`shop-api` only logs *listening on port 8080* (info)."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --unit shop-api{uniq} --priority err"
+exit = 0
+expect = ["OK - 0 matching entries"]
+
+[[scenario]]
+id = "thresholds"
+group = "Errors of a service"
+title = "Warn from the first error, critical from many"
+explain = "`-w 0 -c 9`: one to nine errors are a WARNING, ten or more CRITICAL. `--list` shows the newest entries (at most 20)."
+[[scenario.step]]
+run = "for i in 1 2 3; do logger -t myapp{uniq} -p user.err \"request $i timed out\"; done"
+say = "`myapp` logs three errors *request N timed out*."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority err -w 0 -c 9 --list"
+exit = 1
+expect = ["WARNING - 3 matching entries", "(err): request 1 timed out", "(err): request 3 timed out", "'entries'=3;0;9;0"]
+
+[[scenario]]
+id = "unit-suffix"
+group = "Errors of a service"
+title = "With or without .service"
+explain = "`--unit shop-api` and `--unit shop-api.service` are the same."
+[[scenario.step]]
+run = "systemd-run -q --wait --unit=shop-api{uniq} sh -c 'echo \"<3>disk quota exceeded\"'"
+say = "`shop-api` logs an error *disk quota exceeded*."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --unit shop-api{uniq}.service --priority err"
+exit = 2
+expect = ["CRITICAL - 1 matching entry"]
+
+[[scenario]]
+id = "unit-several"
+group = "Errors of a service"
+title = "Errors of several services"
+explain = "Repeat `--unit`: errors of any of the services count."
+[[scenario.step]]
+run = "systemd-run -q --wait --unit=shop-web{uniq} sh -c 'echo \"<3>upstream timed out\"'; systemd-run -q --wait --unit=shop-php{uniq} sh -c 'echo \"<3>child exited on signal 11\"'"
+say = "`shop-web` and `shop-php` each log an error."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --unit shop-web{uniq} --unit shop-php{uniq} --priority err --list"
+exit = 2
+expect = ["CRITICAL - 2 matching entries", "upstream timed out", "child exited on signal 11"]
+
+[[scenario]]
+id = "unit-glob"
+group = "Errors of a service"
+title = "All services matching a pattern"
+explain = """
+`--unit` accepts wildcards, e.g. `php*-fpm` for every PHP version (`.service` may be left out
+here too). Here `shop-php*-fpm` finds two services.
+"""
+[[scenario.step]]
+run = "systemd-run -q --wait --unit=shop-php81-fpm{uniq} sh -c 'echo \"<3>pool www: server reached max_children\"'; systemd-run -q --wait --unit=shop-php83-fpm{uniq} sh -c 'echo \"<3>pool api: server reached max_children\"'"
+say = "`shop-php81-fpm` and `shop-php83-fpm` each log an error."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --unit 'shop-php*-fpm{uniq}' --priority err"
+exit = 2
+expect = ["CRITICAL - 2 matching entries"]
+
+[[scenario]]
+id = "unit-systemd-messages"
+group = "Errors of a service"
+title = "systemd's own messages about a service"
+explain = """
+Like `journalctl --unit`, `--unit` also finds what systemd itself logs about the service, e.g.
+*Failed with result 'exit-code'* when it crashes.
+"""
+[[scenario.step]]
+run = "systemd-run -q --wait --unit=shop-db{uniq} sh -c 'exit 1'; true"
+say = "The service `shop-db` exits with an error code."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --unit shop-db{uniq} --text 'Failed with result' --list"
+exit = 2
+expect = ["CRITICAL - 1 matching entry", "systemd[1]", "Failed with result 'exit-code'"]
+
+# ---------------------------------------------------------------------------------------------
+# Priorities
+
+[[scenario]]
+id = "priority-and-worse"
+group = "Priorities"
+title = "A priority includes the more important ones"
+explain = """
+`--priority warning` means warnings and everything more important (err, crit, alert, emerg).
+Notices and info do not count.
+"""
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.info 'started'; logger -t myapp{uniq} -p user.notice 'config reloaded'; logger -t myapp{uniq} -p user.warning 'slow query'; logger -t myapp{uniq} -p user.err 'query failed'; logger -t myapp{uniq} -p user.crit 'database corrupted'"
+say = "`myapp` logs one entry each with the priorities info, notice, warning, err and crit."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority warning -w 5 -c 10 --list"
+exit = 0
+expect = ["OK - 3 matching entries", "(warning): slow query", "(err): query failed", "(crit): database corrupted"]
+expect_not = ["config reloaded"]
+
+[[scenario]]
+id = "priority-range"
+group = "Priorities"
+title = "Only a range of priorities"
+explain = "`warning..notice` counts warnings and notices, but not errors (they have their own check)."
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.notice 'config reloaded'; logger -t myapp{uniq} -p user.warning 'slow query'; logger -t myapp{uniq} -p user.err 'query failed'"
+say = "`myapp` logs a notice, a warning and an error."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority warning..notice -w 0"
+exit = 1
+expect = ["WARNING - 2 matching entries"]
+
+[[scenario]]
+id = "priority-names"
+group = "Priorities"
+title = "Names and numbers for priorities"
+explain = "Besides `err` the long forms (`error`, `critical`, `warn`) and the numbers 0–7 work: `3` is `err`."
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'query failed'"
+say = "`myapp` logs an error."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority error"
+exit = 2
+expect = ["CRITICAL - 1 matching entry"]
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority 3"
+exit = 2
+expect = ["CRITICAL - 1 matching entry"]
+
+[[scenario]]
+id = "priority-crit"
+group = "Priorities"
+title = "Only really critical entries"
+explain = "`--priority crit` ignores normal errors and counts only crit, alert and emerg."
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'query failed'; logger -t myapp{uniq} -p user.alert 'replication broken'"
+say = "`myapp` logs an error and an alert."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority crit"
+exit = 2
+expect = ["CRITICAL - 1 matching entry", "(alert): replication broken"]
+
+# ---------------------------------------------------------------------------------------------
+# Identifiers, fields, text
+
+[[scenario]]
+id = "identifier"
+group = "Identifiers, fields and text"
+title = "By syslog identifier"
+explain = """
+`--identifier` is the program name in syslog terms, e.g. `kernel`, `sshd`, `CROND`. Messages
+from scripts written with `logger -t` carry the given tag.
+"""
+[[scenario.step]]
+run = "logger -t backup{uniq} -p user.err 'tape not ready'"
+say = "The backup script logs `logger -t backup -p user.err 'tape not ready'`."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier backup{uniq}"
+exit = 2
+expect = ["CRITICAL - 1 matching entry (identifier backup{uniq}", "backup{uniq}[", "(err): tape not ready"]
+
+[[scenario]]
+id = "field"
+group = "Identifiers, fields and text"
+title = "By any journal field"
+explain = """
+`--field` matches any journal field, here a field `ORDER_STATE` that the application writes
+itself. Several different options must all match.
+"""
+[[scenario.step]]
+run = "printf 'MESSAGE=order 4711 failed\\nSYSLOG_IDENTIFIER=shop{uniq}\\nPRIORITY=3\\nORDER_STATE=failed\\n' | logger --journald; printf 'MESSAGE=order 4712 shipped\\nSYSLOG_IDENTIFIER=shop{uniq}\\nPRIORITY=6\\nORDER_STATE=shipped\\n' | logger --journald"
+say = "The shop writes two entries with an extra field `ORDER_STATE` (`failed` and `shipped`)."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier shop{uniq} --field ORDER_STATE=failed"
+exit = 2
+expect = ["CRITICAL - 1 matching entry", "order 4711 failed"]
+
+[[scenario]]
+id = "field-comm"
+group = "Identifiers, fields and text"
+title = "By process name"
+explain = "`--field _COMM=…` selects entries by the name of the process that wrote them, whatever identifier it used."
+[[scenario.step]]
+run = "logger -t whatever{uniq} -p user.err 'written by logger'"
+say = "`logger` writes an error with the identifier `whatever`."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --field _COMM=logger --identifier whatever{uniq}"
+exit = 2
+expect = ["CRITICAL - 1 matching entry"]
+
+[[scenario]]
+id = "text"
+group = "Identifiers, fields and text"
+title = "A text in the message"
+explain = "`--text` searches the message without regard to case; repeat it for alternatives."
+[[scenario.step]]
+run = "logger -t sshd{uniq} 'Failed password for root from 10.0.0.5 port 4711 ssh2'; logger -t sshd{uniq} 'Invalid user admin from 10.0.0.6'; logger -t sshd{uniq} 'Accepted publickey for deploy from 10.0.0.7'"
+say = "`sshd` logs a failed password, an invalid user and a successful login."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier sshd{uniq} --text 'failed password' --text 'invalid user' -w 5 -c 20"
+exit = 0
+expect = ["OK - 2 matching entries"]
+
+[[scenario]]
+id = "text-regex"
+group = "Identifiers, fields and text"
+title = "Regular expression"
+explain = "With `--regex`, `timeout after \\d+ ms` finds a timeout with any number."
+[[scenario.step]]
+run = "for i in 1 2 3; do logger -t myapp{uniq} \"timeout after 50$i ms\"; done; logger -t myapp{uniq} 'timeout after a while'"
+say = "`myapp` logs three entries *timeout after 50N ms* and one *timeout after a while*."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --regex --text 'timeout after \\d+ ms' -w 2 -c 10"
+exit = 1
+expect = ["WARNING - 3 matching entries"]
+
+[[scenario]]
+id = "text-case"
+group = "Identifiers, fields and text"
+title = "Exact case"
+explain = "`--match-case` finds `FATAL` but not `fatal`."
+[[scenario.step]]
+run = "logger -t myapp{uniq} 'FATAL: out of memory'; logger -t myapp{uniq} 'non-fatal retry'"
+say = "`myapp` logs *FATAL: out of memory* and *non-fatal retry*."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --text FATAL --match-case"
+exit = 2
+expect = ["CRITICAL - 1 matching entry", "FATAL: out of memory"]
+
+# ---------------------------------------------------------------------------------------------
+# Time window
+
+[[scenario]]
+id = "since"
+group = "Time window"
+title = "Only the last minutes count"
+explain = """
+`--since` sets the time window (default `15m`, a plain number is minutes). Older entries no
+longer count, so the check turns OK by itself. Here the window is 3 seconds.
+"""
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'query failed'"
+say = "`myapp` logs an error."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --since 3s"
+exit = 2
+expect = ["CRITICAL - 1 matching entry", "last 3s"]
+[[scenario.step]]
+sleep = "4s"
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --since 3s"
+exit = 0
+expect = ["OK - 0 matching entries"]
+
+# ---------------------------------------------------------------------------------------------
+# Alive checks
+
+[[scenario]]
+id = "alive"
+group = "Something must be logged"
+title = "A success message must be logged"
+explain = "`-c 1:` requires at least one matching entry: the backup must report success within 26 hours."
+[[scenario.step]]
+check = "check_journal --identifier backup{uniq} --text 'backup finished' --since 26h -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 matching entries"]
+[[scenario.step]]
+run = "logger -t backup{uniq} 'backup finished: 1532 files, 4.2 GB'"
+say = "The backup finishes and logs *backup finished: 1532 files, 4.2 GB*:"
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier backup{uniq} --text 'backup finished' --since 26h -c 1:"
+exit = 0
+expect = ["OK - 1 matching entry", "backup finished: 1532 files"]
+
+# ---------------------------------------------------------------------------------------------
+# Incremental
+
+[[scenario]]
+id = "incremental"
+group = "Only new entries (incremental)"
+title = "Report each new error once"
+explain = """
+With `--incremental` the check remembers the journal position and counts only entries written
+since the last run. The first run reads the `--since` window.
+"""
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'first crash'"
+say = "`myapp` logs an error *first crash*."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority err --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching entry", "first crash"]
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority err --incremental --state-file {state}"
+exit = 0
+expect = ["OK - 0 new matching entries", "since last run"]
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'second crash'"
+say = "`myapp` logs another error *second crash*:"
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority err --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching entry", "second crash"]
+
+[[scenario]]
+id = "incremental-hold"
+group = "Only new entries (incremental)"
+title = "Keep the alert for a while"
+explain = "`--hold 10s` keeps counting entries of earlier runs for 10 seconds (in practice e.g. `1h`)."
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'crash'"
+say = "`myapp` logs an error."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --incremental --hold 10s --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 matching entry in the last 10s (1 new)"]
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --incremental --hold 10s --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 matching entry in the last 10s (0 new)"]
+say = "Run again right away: nothing new, but the entry is still held:"
+[[scenario.step]]
+sleep = "11s"
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --incremental --hold 10s --state-file {state}"
+exit = 0
+expect = ["OK - 0 matching entries in the last 10s (0 new)"]
+
+[[scenario]]
+id = "incremental-thresholds"
+group = "Only new entries (incremental)"
+title = "Thresholds for the new entries"
+explain = "The thresholds apply to the new entries: `-w 1 -c 4` warns from two new failed logins since the last run."
+[[scenario.step]]
+check = "check_journal --identifier sshd{uniq} --text 'Failed password' --incremental --state-file {state} -w 1 -c 4"
+exit = 0
+expect = ["OK - 0 new matching entries"]
+[[scenario.step]]
+run = "logger -t sshd{uniq} 'Failed password for root from 10.0.0.5'; logger -t sshd{uniq} 'Failed password for admin from 10.0.0.5'"
+say = "Two failed logins are logged:"
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier sshd{uniq} --text 'Failed password' --incremental --state-file {state} -w 1 -c 4"
+exit = 1
+expect = ["WARNING - 2 new matching entries", "'new'=2"]
+
+[[scenario]]
+id = "incremental-bad-state"
+group = "Only new entries (incremental)"
+title = "A damaged state file"
+explain = """
+If the journal does not accept the stored position (e.g. a damaged state file), the check does
+not fail: it reads the `--since` window again, as on the first run.
+"""
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'crash'"
+say = "`myapp` logs an error."
+[[scenario.step]]
+file = "{state}"
+content = '{"bookmark": "garbage", "held": []}'
+say = "The state file contains a cursor the journal does not know:"
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching entry", "first run, last 15m"]
+
+# ---------------------------------------------------------------------------------------------
+# Permissions
+
+[[scenario]]
+id = "permission-denied"
+group = "Permissions"
+title = "A user who may not read the system journal"
+explain = """
+Without permission, `journalctl` silently shows a user only their own entries. The check notices
+this and reports UNKNOWN instead of a false OK. Here it runs as the user `nobody`.
+"""
+[[scenario.step]]
+check = "check_journal --priority err"
+exit = 3
+as_user = "nobody"
+expect = ["UNKNOWN"]
+
+[[scenario]]
+id = "permission-group"
+group = "Permissions"
+title = "Allowed through the group systemd-journal"
+explain = "Members of the group `systemd-journal` may read the whole journal. Add the monitoring user: `usermod -aG systemd-journal nagios`."
+[[scenario.step]]
+run = "id nagios >/dev/null 2>&1 || useradd -r -M -s /sbin/nologin nagios; usermod -aG systemd-journal nagios; logger -t myapp{uniq} -p user.err 'query failed'"
+say = "The user `nagios` is added to the group `systemd-journal`; `myapp` logs an error."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --priority err"
+exit = 2
+as_user = "nagios"
+expect = ["CRITICAL - 1 matching entry", "query failed"]
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options and time restrictions
+
+[[scenario]]
+id = "usage-priority"
+group = "Wrong options"
+title = "Unknown priority"
+explain = "Valid priorities are `emerg`, `alert`, `crit`, `err`, `warning`, `notice`, `info`, `debug` (or 0–7)."
+[[scenario.step]]
+check = "check_journal --priority fatal"
+exit = 3
+expect = ["UNKNOWN"]
+
+[[scenario]]
+id = "usage-field"
+group = "Wrong options"
+title = "A field without value"
+explain = "`--field` needs the form `FIELD=VALUE`."
+[[scenario.step]]
+check = "check_journal --field _COMM"
+exit = 3
+expect = ["UNKNOWN"]
+
+[[scenario]]
+id = "skip-weekday"
+group = "Checking only at certain times"
+title = "Not during the patch window"
+explain = "On skipped days the check reports OK without reading the journal (the scenario skips today)."
+[[scenario.step]]
+run = "logger -t myapp{uniq} -p user.err 'restart for updates'"
+say = "`myapp` logs an error."
+[[scenario.step]]
+check = "check_journal --identifier myapp{uniq} --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]

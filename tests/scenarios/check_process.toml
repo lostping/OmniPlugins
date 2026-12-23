@@ -1,0 +1,516 @@
+plugin = "check_process"
+title = "check_process scenarios"
+intro = """
+`check_process` counts running processes and checks how much memory and CPU they use. See
+[check_process](../check_process.md) for the full option reference.
+
+The scenarios start small test programs (`omni-worker`, `omni-hog`, `omni-burn`) from the folder
+`C:\\omni\\data`, so the results do not depend on what else runs on the machine. Process IDs,
+memory and CPU values differ from run to run. The scenarios were run on Windows; Linux behaves
+the same, the differences are shown in [Linux specifics](#linux-specifics).
+"""
+platforms = ["windows"]
+
+[fixture.worker]
+describe = "one running test program `omni-worker` with the command line `omni-worker helper sleep 120 --queue high`."
+[[fixture.worker.step]]
+copy_self = "omni-worker"
+[[fixture.worker.step]]
+spawn = "omni-worker helper sleep 120 --queue high"
+[[fixture.worker.step]]
+sleep = "1s"
+
+[fixture.workers]
+describe = """
+three running copies of the test program `omni-worker` (command lines with `--queue high`,
+`--queue low` and `--queue test`) and one `omni-worker-2`.
+"""
+[[fixture.workers.step]]
+copy_self = "omni-worker"
+[[fixture.workers.step]]
+copy_self = "omni-worker-2"
+[[fixture.workers.step]]
+spawn = "omni-worker helper sleep 120 --queue high"
+[[fixture.workers.step]]
+spawn = "omni-worker helper sleep 120 --queue low"
+[[fixture.workers.step]]
+spawn = "omni-worker helper sleep 120 --queue test"
+[[fixture.workers.step]]
+spawn = "omni-worker-2 helper sleep 120"
+[[fixture.workers.step]]
+sleep = "1s"
+
+# ---------------------------------------------------------------------------------------------
+# Is a program running?
+
+[[scenario]]
+id = "running"
+group = "Is a program running?"
+title = "A program must run"
+explain = """
+Without thresholds the check requires at least one matching process (the same as `-c 1:`). The
+status line also shows the memory and CPU usage of the matching processes.
+"""
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --name omni-worker"
+exit = 0
+expect = ["OK - 1 process matches name 'omni-worker'", "'count'=1;;1:;0"]
+
+[[scenario]]
+id = "not-running"
+group = "Is a program running?"
+title = "The program does not run"
+explain = "If no process matches, the check is CRITICAL: the program has stopped or was never started."
+[[scenario.step]]
+check = "check_process --name omni-worker"
+exit = 2
+expect = ["CRITICAL - 0 processes match name 'omni-worker'"]
+
+[[scenario]]
+id = "list"
+group = "Is a program running?"
+title = "Show the matching processes"
+explain = "`--list` shows each matching process with PID, user, command line, memory and CPU."
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --name omni-worker --list"
+exit = 0
+expect = ["[{user}] omni-worker.exe: {dir}\\omni-worker.exe helper sleep 120 --queue high"]
+
+[[scenario]]
+id = "substring"
+group = "Is a program running?"
+title = "Names are compared as parts by default"
+explain = """
+By default `--name` matches any process whose name *contains* the text. `omni-worker` therefore
+finds the three `omni-worker` processes and `omni-worker-2`.
+"""
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --name omni-worker"
+exit = 0
+expect = ["OK - 4 processes match name 'omni-worker'"]
+
+[[scenario]]
+id = "exact"
+group = "Is a program running?"
+title = "Exact name"
+explain = """
+`--match exact` requires the whole name. `.exe` is optional on Windows: `omni-worker` and
+`omni-worker.exe` both find only the three `omni-worker` processes.
+"""
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --name omni-worker --match exact"
+exit = 0
+expect = ["OK - 3 processes match name 'omni-worker'"]
+[[scenario.step]]
+check = "check_process --name omni-worker.exe --match exact"
+exit = 0
+expect = ["OK - 3 processes match name 'omni-worker.exe'"]
+
+[[scenario]]
+id = "cmdline"
+group = "Is a program running?"
+title = "A program started with a certain argument"
+explain = """
+Many programs run several times with different arguments (Java applications, workers).
+`--cmdline` picks the instance by its command line.
+"""
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --name omni-worker --cmdline 'queue high' --list"
+exit = 0
+expect = ["OK - 1 process matches name 'omni-worker' and cmdline 'queue high'", "--queue high"]
+expect_not = ["--queue low"]
+
+[[scenario]]
+id = "exactly-one"
+group = "Is a program running?"
+title = "Exactly one instance"
+explain = "`-c 1:1` requires exactly one process. A second instance is CRITICAL just like none."
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --name omni-worker --match exact -c 1:1"
+exit = 0
+expect = ["OK - 1 process matches"]
+[[scenario.step]]
+spawn = "omni-worker helper sleep 120"
+say = "A second instance is started:"
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_process --name omni-worker --match exact -c 1:1"
+exit = 2
+expect = ["CRITICAL - 2 processes match"]
+
+[[scenario]]
+id = "worker-band"
+group = "Is a program running?"
+title = "A number of workers within a band"
+explain = """
+`-w 4:8 -c 1:10`: 4 to 8 workers are normal; 1 to 3 or 9 to 10 are a WARNING; none or more than
+10 are CRITICAL. With three workers the check warns.
+"""
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --name omni-worker --match exact -w 4:8 -c 1:10"
+exit = 1
+expect = ["WARNING - 3 processes match"]
+
+# ---------------------------------------------------------------------------------------------
+# Something must not run
+
+[[scenario]]
+id = "must-not-run"
+group = "Something must not run"
+title = "A program must not run at all"
+explain = "`-c 0`: any matching process is CRITICAL, for example a forgotten conversion job that slows the server down."
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --name omni-worker -c 0"
+exit = 2
+expect = ["CRITICAL - 1 process matches"]
+
+[[scenario]]
+id = "must-not-run-ok"
+group = "Something must not run"
+title = "Nothing is running, as it should be"
+explain = "With `-c 0` and no matching process the check is OK."
+[[scenario.step]]
+check = "check_process --name omni-worker -c 0"
+exit = 0
+expect = ["OK - 0 processes match"]
+
+[[scenario]]
+id = "at-most"
+group = "Something must not run"
+title = "Not too many in parallel"
+explain = "`-w 1 -c 2`: one job is fine, two are a WARNING, more than two CRITICAL."
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --name omni-worker --match exact -w 1 -c 2"
+exit = 2
+expect = ["CRITICAL - 3 processes match"]
+
+# ---------------------------------------------------------------------------------------------
+# Filters
+
+[[scenario]]
+id = "path-glob"
+group = "Filtering by path, user and more"
+title = "Only programs from a certain folder"
+explain = """
+`--path` compares the full path of the program file. With `--match glob`, `*` matches anything;
+a program of the same name in another folder does not count.
+"""
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --path '{dir}\\*' --match glob"
+exit = 0
+expect = ["OK - 1 process matches path"]
+
+[[scenario]]
+id = "path-exact"
+group = "Filtering by path, user and more"
+title = "One exact program file"
+explain = "With `--match exact` the full path must match exactly (case does not matter)."
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --path '{dir}\\OMNI-WORKER.EXE' --match exact"
+exit = 0
+expect = ["OK - 1 process matches path"]
+
+[[scenario]]
+id = "user"
+group = "Filtering by path, user and more"
+title = "Processes of a certain user"
+explain = """
+`--user` only counts processes of one account, for example a service account. On Windows the name
+can be given with or without the domain.
+"""
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --name omni-worker --user {user}"
+exit = 0
+expect = ["OK - 1 process matches name 'omni-worker' and user '{user}'"]
+[[scenario.step]]
+check = "check_process --name omni-worker --user nobody_here"
+exit = 2
+expect = ["CRITICAL - 0 processes match"]
+
+[[scenario]]
+id = "exclude"
+group = "Filtering by path, user and more"
+title = "Leave out some instances"
+explain = """
+`--exclude` skips processes whose name, path or command line contains the text, e.g. test
+instances. Like all patterns it follows `--match`, so with `--match exact` it would have to be
+the whole name; here the default (part of the text) is used.
+"""
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --cmdline queue --exclude test --list"
+exit = 0
+expect = ["OK - 2 processes match", "--queue high", "--queue low"]
+expect_not = ["--queue test"]
+
+[[scenario]]
+id = "regex"
+group = "Filtering by path, user and more"
+title = "Regular expression on the command line"
+explain = "`--match regex` makes all patterns regular expressions: `queue (high|low)` finds two of the workers."
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --cmdline 'queue (high|low)' --match regex -w 2: -c 1:"
+exit = 0
+expect = ["OK - 2 processes match"]
+
+[[scenario]]
+id = "case-sensitive"
+group = "Filtering by path, user and more"
+title = "Exact case"
+explain = "Matching ignores case by default. With `--case-sensitive`, `OMNI-WORKER` no longer matches `omni-worker`."
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --name OMNI-WORKER"
+exit = 0
+expect = ["OK - 1 process matches"]
+[[scenario.step]]
+check = "check_process --name OMNI-WORKER --case-sensitive"
+exit = 2
+expect = ["CRITICAL - 0 processes match"]
+
+[[scenario]]
+id = "and"
+group = "Filtering by path, user and more"
+title = "All filters must match"
+explain = "Several filters are combined: a process counts only if it matches all of them."
+fixture = "workers"
+[[scenario.step]]
+check = "check_process --name omni-worker-2 --cmdline 'queue high'"
+exit = 2
+expect = ["CRITICAL - 0 processes match name 'omni-worker-2' and cmdline 'queue high'"]
+
+# ---------------------------------------------------------------------------------------------
+# Memory and CPU
+
+[[scenario]]
+id = "memory"
+group = "Memory and CPU"
+title = "Memory usage"
+explain = """
+`--metric memory` checks the memory of all matching processes together. The test program holds
+200 MiB; above 100 MB is a WARNING, above 1 GB CRITICAL.
+"""
+[[scenario.step]]
+copy_self = "omni-hog"
+[[scenario.step]]
+spawn = "omni-hog helper hog 200 120"
+say = "Start `omni-hog`, which holds 200 MiB of memory."
+[[scenario.step]]
+sleep = "2s"
+hidden = true
+[[scenario.step]]
+check = "check_process --name omni-hog --metric memory -w 100MB -c 1GB --list"
+exit = 1
+expect = ["WARNING - 1 process matches name 'omni-hog' (20", "MiB", "omni-hog.exe"]
+
+[[scenario]]
+id = "memory-sum"
+group = "Memory and CPU"
+title = "Memory of several processes together"
+explain = "The memory of all matching processes is added up, e.g. all worker processes of a web server. Binary units like `MiB` work too."
+[[scenario.step]]
+copy_self = "omni-hog"
+[[scenario.step]]
+spawn = "omni-hog helper hog 100 120"
+[[scenario.step]]
+spawn = "omni-hog helper hog 100 120"
+say = "Start two copies of `omni-hog` with 100 MiB each."
+[[scenario.step]]
+sleep = "2s"
+hidden = true
+[[scenario.step]]
+check = "check_process --name omni-hog --metric memory -w 150MiB -c 500MiB"
+exit = 1
+expect = ["WARNING - 2 processes match name 'omni-hog' (20"]
+
+[[scenario]]
+id = "cpu"
+group = "Memory and CPU"
+title = "CPU usage"
+explain = """
+`--metric cpu` measures the CPU usage in percent of the **whole machine**, no matter how many
+cores it has. The test program keeps one core busy; on the 12-thread test machine that is about
+8 %. Above 2 % is a WARNING here, above 50 % CRITICAL.
+"""
+[[scenario.step]]
+copy_self = "omni-burn"
+[[scenario.step]]
+spawn = "omni-burn helper burn 120"
+say = "Start `omni-burn`, which keeps one CPU core busy."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_process --name omni-burn --metric cpu -w 2 -c 50"
+exit = 1
+expect = ["WARNING - 1 process matches name 'omni-burn'", "% CPU)"]
+
+[[scenario]]
+id = "cpu-sample"
+group = "Memory and CPU"
+title = "Longer CPU measurement"
+explain = "CPU usage is measured over `--cpu-sample` (default 500 ms). A longer time gives a steadier value."
+[[scenario.step]]
+copy_self = "omni-burn"
+[[scenario.step]]
+spawn = "omni-burn helper burn 120"
+say = "Start `omni-burn`, which keeps one CPU core busy."
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_process --name omni-burn --metric cpu --cpu-sample 2s -w 2 -c 50"
+exit = 1
+expect = ["WARNING - 1 process matches name 'omni-burn'"]
+
+[[scenario]]
+id = "cpu-idle"
+group = "Memory and CPU"
+title = "An idle program"
+explain = "A program that only waits uses no CPU, so the CPU check is OK."
+fixture = "worker"
+[[scenario.step]]
+check = "check_process --name omni-worker --metric cpu -w 2 -c 50"
+exit = 0
+expect = ["OK - 1 process matches", "'cpu'=0%;2;50;0;100"]
+
+# ---------------------------------------------------------------------------------------------
+# Overview
+
+[[scenario]]
+id = "total"
+group = "Overview"
+title = "Number of all processes"
+explain = "Without filters the check counts all processes of the machine. Very many processes can point to a leak."
+[[scenario.step]]
+check = "check_process -w 5000 -c 10000"
+exit = 0
+expect = ["OK - ", "processes match all processes"]
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options
+
+[[scenario]]
+id = "usage-metric"
+group = "Wrong options"
+title = "Unknown metric"
+explain = "Only `count`, `memory` and `cpu` are valid metrics. Wrong options are UNKNOWN."
+[[scenario.step]]
+check = "check_process --name x --metric disk"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+[[scenario]]
+id = "usage-regex"
+group = "Wrong options"
+title = "Invalid regular expression"
+explain = "An invalid expression with `--match regex` is UNKNOWN."
+[[scenario.step]]
+check = "check_process --name '(' --match regex"
+exit = 3
+expect = ["UNKNOWN"]
+
+[[scenario]]
+id = "usage-memory-unit"
+group = "Wrong options"
+title = "Memory limit without a valid unit"
+explain = "`2G` is ambiguous (GB or GiB?) and rejected."
+[[scenario.step]]
+check = "check_process --name x --metric memory -c 2G"
+exit = 3
+expect = ["UNKNOWN", "ambiguous"]
+
+# ---------------------------------------------------------------------------------------------
+# Time restrictions
+
+[[scenario]]
+id = "skip-weekday"
+group = "Checking only at certain times"
+title = "Not on certain days"
+explain = "A batch program that only runs on working days need not be checked at the weekend. The scenario skips today."
+[[scenario.step]]
+check = "check_process --name omni-worker --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]
+
+# ---------------------------------------------------------------------------------------------
+# Linux
+
+[[scenario]]
+id = "linux-long-name"
+group = "Linux specifics"
+title = "Names longer than 15 characters"
+explain = """
+The Linux kernel cuts process names to 15 characters (`omni-long-worke`). `--name` also
+compares the program file name, so the full name works, even with `--match exact`.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+copy_self = "omni-long-worker-name"
+[[scenario.step]]
+spawn = "omni-long-worker-name helper sleep 120"
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_process --name omni-long-worker-name --match exact"
+exit = 0
+expect = ["OK - 1 process matches"]
+
+[[scenario]]
+id = "linux-root"
+group = "Linux specifics"
+title = "Processes of root"
+explain = "System services run as `root`. `--user root` counts them; `systemd` (PID 1) always runs."
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_process --name systemd --user root --match exact"
+exit = 0
+expect = ["OK - ", "name 'systemd' and user 'root'"]
+
+[[scenario]]
+id = "linux-other-user"
+group = "Linux specifics"
+title = "Processes of other users without root"
+explain = """
+Without root rights, the command line of other users' processes is still visible on Linux, so
+`--cmdline` works for them too. Run as an unprivileged user here.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_process --user root --cmdline systemd --list"
+exit = 0
+expect = ["OK - ", "[root]"]
+
+[[scenario]]
+id = "linux-path"
+group = "Linux specifics"
+title = "Program path on Linux"
+explain = "`--path` compares the real path of the program file (`/proc/PID/exe`)."
+platforms = ["linux"]
+[[scenario.step]]
+copy_self = "omni-worker"
+[[scenario.step]]
+spawn = "omni-worker helper sleep 120"
+[[scenario.step]]
+sleep = "1s"
+hidden = true
+[[scenario.step]]
+check = "check_process --path '{dir}/omni-worker' --match exact --list"
+exit = 0
+expect = ["OK - 1 process matches path", "omni-worker"]

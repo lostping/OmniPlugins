@@ -1,0 +1,39 @@
+[package]
+name = "check_window"
+description = "Monitoring plugin (Windows): find open windows and dialogs by title, text, class or process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+omni-core.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+serde_json = "1"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Environment",
+    "Win32_System_Pipes",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[build-dependencies]
+omni-build.workspace = true
+
+[lints]
+workspace = true

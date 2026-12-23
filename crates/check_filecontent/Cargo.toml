@@ -1,0 +1,24 @@
+[package]
+name = "check_filecontent"
+description = "Monitoring plugin: search files for text and count matching lines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+omni-core.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[build-dependencies]
+omni-build.workspace = true
+
+[lints]
+workspace = true

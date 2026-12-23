@@ -1,0 +1,7 @@
+# The plugins are static PIE executables (musl): ELF type DYN without DT_NEEDED, which lintian
+# mistakes for shared libraries. PIE is kept on purpose (ASLR).
+monitoring-plugins-omni: shared-library-lacks-prerequisites [usr/lib/lostping/omniplugins/*]
+# Not uploaded to the Debian archive, so there is no ITP bug to close.
+monitoring-plugins-omni: initial-upload-closes-no-bugs *
+# State files of --incremental may contain log messages; only the monitoring user may read them.
+monitoring-plugins-omni: non-standard-dir-perm 0750 != 0755 [var/lib/lostping/omniplugins/]

@@ -1,0 +1,355 @@
+{
+  "plugin": "check_journal",
+  "platform": "linux",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "unit-error",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --unit shop-api --priority err",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (unit shop-api, priority err or higher, last 15m), newest: 2026-12-23 21:55:31 sh[823] (err): database connection failed | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "no-entries",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --unit shop-api --priority err",
+          "exit": 0,
+          "stdout": "OK - 0 matching entries (unit shop-api, priority err or higher, last 15m) | 'entries'=0;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --priority err -w 0 -c 9 --list",
+          "exit": 1,
+          "stdout": "WARNING - 3 matching entries (identifier myapp, priority err or higher, last 15m), newest: 2026-12-23 21:55:33 myapp[847] (err): request 3 timed out | 'entries'=3;0;9;0\n2026-12-23 21:55:33 myapp[847] (err): request 3 timed out\n2026-12-23 21:55:33 myapp[846] (err): request 2 timed out\n2026-12-23 21:55:33 myapp[845] (err): request 1 timed out"
+        }
+      ]
+    },
+    {
+      "id": "unit-suffix",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --unit shop-api.service --priority err",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (unit shop-api.service, priority err or higher, last 15m), newest: 2026-12-23 21:55:34 sh[857] (err): disk quota exceeded | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "unit-several",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --unit shop-web --unit shop-php --priority err --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching entries (unit shop-web/shop-php, priority err or higher, last 15m), newest: 2026-12-23 21:55:36 sh[871] (err): child exited on signal 11 | 'entries'=2;;0;0\n2026-12-23 21:55:36 sh[871] (err): child exited on signal 11\n2026-12-23 21:55:35 sh[869] (err): upstream timed out"
+        }
+      ]
+    },
+    {
+      "id": "unit-glob",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --unit 'shop-php*-fpm' --priority err",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 matching entries (unit shop-php*-fpm, priority err or higher, last 15m), newest: 2026-12-23 21:55:37 sh[885] (err): pool api: server reached max_children | 'entries'=2;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "unit-systemd-messages",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --unit shop-db --text 'Failed with result' --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (unit shop-db, text 'Failed with result', last 15m), newest: 2026-12-23 21:55:38 systemd[1] (warning): shop-db.service: Failed with result 'exit-code'. | 'entries'=1;;0;0\n2026-12-23 21:55:38 systemd[1] (warning): shop-db.service: Failed with result 'exit-code'."
+        }
+      ]
+    },
+    {
+      "id": "priority-and-worse",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --priority warning -w 5 -c 10 --list",
+          "exit": 0,
+          "stdout": "OK - 3 matching entries (identifier myapp, priority warning or higher, last 15m), newest: 2026-12-23 21:55:39 myapp[905] (crit): database corrupted | 'entries'=3;5;10;0\n2026-12-23 21:55:39 myapp[905] (crit): database corrupted\n2026-12-23 21:55:39 myapp[911] (err): query failed\n2026-12-23 21:55:39 myapp[910] (warning): slow query"
+        }
+      ]
+    },
+    {
+      "id": "priority-range",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --priority warning..notice -w 0",
+          "exit": 1,
+          "stdout": "WARNING - 2 matching entries (identifier myapp, priority warning..notice, last 15m), newest: 2026-12-23 21:55:40 myapp[922] (warning): slow query | 'entries'=2;0;;0"
+        }
+      ]
+    },
+    {
+      "id": "priority-names",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --priority error",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier myapp, priority err or higher, last 15m), newest: 2026-12-23 21:55:41 myapp[929] (err): query failed | 'entries'=1;;0;0"
+        },
+        {
+          "command": "check_journal --identifier myapp --priority 3",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier myapp, priority err or higher, last 15m), newest: 2026-12-23 21:55:41 myapp[929] (err): query failed | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "priority-crit",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --priority crit",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier myapp, priority crit or higher, last 15m), newest: 2026-12-23 21:55:42 myapp[944] (alert): replication broken | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "identifier",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier backup",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier backup, last 15m), newest: 2026-12-23 21:55:43 backup[954] (err): tape not ready | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier shop --field ORDER_STATE=failed",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier shop, ORDER_STATE=failed, last 15m), newest: 2026-12-23 21:55:44 shop[967] (err): order 4711 failed | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "field-comm",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --field _COMM=logger --identifier whatever",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier whatever, _COMM=logger, last 15m), newest: 2026-12-23 21:55:45 whatever[976] (err): written by logger | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier sshd --text 'failed password' --text 'invalid user' -w 5 -c 20",
+          "exit": 0,
+          "stdout": "OK - 2 matching entries (identifier sshd, text 'failed password' or 'invalid user', last 15m), newest: 2026-12-23 21:55:46 sshd[989] (notice): Invalid user admin from 10.0.0.6 | 'entries'=2;5;20;0"
+        }
+      ]
+    },
+    {
+      "id": "text-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --regex --text 'timeout after \\d+ ms' -w 2 -c 10",
+          "exit": 1,
+          "stdout": "WARNING - 3 matching entries (identifier myapp, text 'timeout after \\d+ ms', last 15m), newest: 2026-12-23 21:55:47 myapp[1001] (notice): timeout after 503 ms | 'entries'=3;2;10;0"
+        }
+      ]
+    },
+    {
+      "id": "text-case",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --text FATAL --match-case",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier myapp, text 'FATAL', last 15m), newest: 2026-12-23 21:55:48 myapp[1011] (notice): FATAL: out of memory | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "since",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --since 3s",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier myapp, last 3s), newest: 2026-12-23 21:55:49 myapp[1018] (err): query failed | 'entries'=1;;0;0"
+        },
+        {
+          "command": "check_journal --identifier myapp --since 3s",
+          "exit": 0,
+          "stdout": "OK - 0 matching entries (identifier myapp, last 3s) | 'entries'=0;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "alive",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier backup --text 'backup finished' --since 26h -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 matching entries (identifier backup, text 'backup finished', last 1d 2h) | 'entries'=0;;1:;0"
+        },
+        {
+          "command": "check_journal --identifier backup --text 'backup finished' --since 26h -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 matching entry (identifier backup, text 'backup finished', last 1d 2h), newest: 2026-12-23 21:55:54 backup[1039] (notice): backup finished: 1532 files, 4.2 GB | 'entries'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --priority err --incremental --state-file /tmp/omni/state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching entry (identifier myapp, priority err or higher, first run, last 15m), newest: 2026-12-23 21:55:55 myapp[1048] (err): first crash | 'entries'=1;;0;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_journal --identifier myapp --priority err --incremental --state-file /tmp/omni/state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching entries (identifier myapp, priority err or higher, since last run) | 'entries'=0;;0;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_journal --identifier myapp --priority err --incremental --state-file /tmp/omni/state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching entry (identifier myapp, priority err or higher, since last run), newest: 2026-12-23 21:55:56 myapp[1065] (err): second crash | 'entries'=1;;0;0 'new'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-hold",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --incremental --hold 10s --state-file /tmp/omni/state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry in the last 10s (1 new) (identifier myapp, first run, last 15m), newest: 2026-12-23 21:55:57 myapp[1074] (err): crash | 'entries'=1;;0;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_journal --identifier myapp --incremental --hold 10s --state-file /tmp/omni/state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry in the last 10s (0 new) (identifier myapp, since last run), newest: 2026-12-23 21:55:57 myapp[1074] (err): crash | 'entries'=1;;0;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_journal --identifier myapp --incremental --hold 10s --state-file /tmp/omni/state.json",
+          "exit": 0,
+          "stdout": "OK - 0 matching entries in the last 10s (0 new) (identifier myapp, since last run) | 'entries'=0;;0;0 'new'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier sshd --text 'Failed password' --incremental --state-file /tmp/omni/state.json -w 1 -c 4",
+          "exit": 0,
+          "stdout": "OK - 0 new matching entries (identifier sshd, text 'Failed password', first run, last 15m) | 'entries'=0;1;4;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_journal --identifier sshd --text 'Failed password' --incremental --state-file /tmp/omni/state.json -w 1 -c 4",
+          "exit": 1,
+          "stdout": "WARNING - 2 new matching entries (identifier sshd, text 'Failed password', since last run), newest: 2026-12-23 21:56:09 sshd[1105] (notice): Failed password for admin from 10.0.0.5 | 'entries'=2;1;4;0 'new'=2;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-bad-state",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --incremental --state-file /tmp/omni/state.json",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching entry (identifier myapp, first run, last 15m), newest: 2026-12-23 21:56:11 myapp[1115] (err): crash | 'entries'=1;;0;0 'new'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "permission-denied",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --priority err",
+          "exit": 3,
+          "stdout": "UNKNOWN - no permission to read the system journal (/var/log/journal/834b3f5e0768449099d6b1f60df487c0/system.journal); add the user running the check to the group systemd-journal"
+        }
+      ]
+    },
+    {
+      "id": "permission-group",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --priority err",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching entry (identifier myapp, priority err or higher, last 15m), newest: 2026-12-23 21:56:12 myapp[1133] (err): query failed | 'entries'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "usage-priority",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --priority fatal",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value 'fatal' for '--priority <PRIORITY>': unknown priority 'fatal' (emerg, alert, crit, err, warning, notice, info, debug or 0-7)\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-field",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --field _COMM",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value '_COMM' for '--field <FIELD=VALUE>': '_COMM' is not FIELD=VALUE\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "skip-weekday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_journal --identifier myapp --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "plugin": "check_service",
+  "platform": "linux",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "linux-running",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-web",
+          "exit": 0,
+          "stdout": "OK - shop-web.service (Shop web server) is running | 'services'=1;;;0 'problems'=0;;;0"
+        },
+        {
+          "command": "check_service --name shop-web.service",
+          "exit": 0,
+          "stdout": "OK - shop-web.service (Shop web server) is running | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-description",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name 'shop web server'",
+          "exit": 0,
+          "stdout": "OK - shop-web.service (Shop web server) is running | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-stopped",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-web",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 1 not running: shop-web.service (stopped) | 'services'=1;;;0 'problems'=1;;;0\n[CRITICAL] shop-web.service (Shop web server): stopped, start static"
+        },
+        {
+          "command": "check_service --name shop-web --expect stopped",
+          "exit": 0,
+          "stdout": "OK - shop-web.service (Shop web server) is stopped | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-failed",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-db",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 1 not running: shop-db.service (failed) | 'services'=1;;;0 'problems'=1;;;0\n[CRITICAL] shop-db.service (Shop database): failed, start static"
+        },
+        {
+          "command": "check_service --name shop-db --expect stopped",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 1 not stopped: shop-db.service (failed) | 'services'=1;;;0 'problems'=1;;;0\n[CRITICAL] shop-db.service (Shop database): failed, start static"
+        }
+      ]
+    },
+    {
+      "id": "linux-oneshot-finished",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-setup",
+          "exit": 0,
+          "stdout": "OK - shop-setup.service (Shop setup) is finished | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-oneshot-unloaded",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-cleanup",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 1 not running: shop-cleanup.service (stopped) | 'services'=1;;;0 'problems'=1;;;0\n[CRITICAL] shop-cleanup.service (Shop cleanup): stopped, start static"
+        },
+        {
+          "command": "check_service --name shop-cleanup --expect stopped",
+          "exit": 0,
+          "stdout": "OK - shop-cleanup.service (Shop cleanup) is stopped | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-oneshot-remain",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-firewall",
+          "exit": 0,
+          "stdout": "OK - shop-firewall.service (Shop firewall rules) is running | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-condition",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-gpu",
+          "exit": 0,
+          "stdout": "OK - shop-gpu.service (Shop GPU worker) is skipped (condition not met) | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-socket",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-echo",
+          "exit": 0,
+          "stdout": "OK - shop-echo.service (Shop echo daemon) is waiting for activation | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-activating",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-slow",
+          "exit": 1,
+          "stdout": "WARNING - 1 of 1 not running: shop-slow.service (start pending) | 'services'=1;;;0 'problems'=1;;;0\n[WARNING] shop-slow.service (Shop slow starter): start pending, start static"
+        }
+      ]
+    },
+    {
+      "id": "linux-deactivating",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-sticky",
+          "exit": 1,
+          "stdout": "WARNING - 1 of 1 not running: shop-sticky.service (stop pending) | 'services'=1;;;0 'problems'=1;;;0\n[WARNING] shop-sticky.service (Shop sticky service): stop pending, start static"
+        }
+      ]
+    },
+    {
+      "id": "linux-reloading",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-proxy",
+          "exit": 1,
+          "stdout": "WARNING - 1 of 1 not running: shop-proxy.service (reloading) | 'services'=1;;;0 'problems'=1;;;0\n[WARNING] shop-proxy.service (Shop proxy): reloading, start static"
+        }
+      ]
+    },
+    {
+      "id": "linux-alias",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name www",
+          "exit": 0,
+          "stdout": "OK - www.service (Shop web server) is running | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-template",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-worker@orders",
+          "exit": 0,
+          "stdout": "OK - shop-worker@orders.service (Shop worker for queue orders) is running | 'services'=1;;;0 'problems'=0;;;0"
+        },
+        {
+          "command": "check_service --name 'shop-worker@*' --match glob --list",
+          "exit": 0,
+          "stdout": "OK - all 2 services are running | 'services'=2;;;0 'problems'=0;;;0\n[OK] shop-worker@mails.service (Shop worker for queue mails): running, start static\n[OK] shop-worker@orders.service (Shop worker for queue orders): running, start static"
+        }
+      ]
+    },
+    {
+      "id": "linux-substring",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name '^shop-(web|www)\\.service$' --match regex --list",
+          "exit": 0,
+          "stdout": "OK - shop-web.service (Shop web server) is running | 'services'=1;;;0 'problems'=0;;;0\n[OK] shop-web.service (Shop web server): running, start static"
+        }
+      ]
+    },
+    {
+      "id": "linux-not-found",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name shop-mail",
+          "exit": 2,
+          "stdout": "CRITICAL - service not found: shop-mail | 'services'=0;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-auto",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --auto --exclude systemd-oomd --exclude systemd-resolved",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 16 not running: shop-db.service (failed) | 'services'=16;;;0 'problems'=1;;;0\n[CRITICAL] shop-db.service (Shop database): failed, start enabled"
+        },
+        {
+          "command": "check_service --auto --exclude systemd-oomd --exclude systemd-resolved --exclude shop-db",
+          "exit": 0,
+          "stdout": "OK - all 15 automatic services ok: 6 running, 9 inactive as intended | 'services'=15;;;0 'problems'=0;;;0"
+        }
+      ]
+    }
+  ]
+}

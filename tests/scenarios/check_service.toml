@@ -1,0 +1,705 @@
+plugin = "check_service"
+title = "check_service scenarios"
+intro = """
+`check_service` checks the state of services: on Windows through the Service Control Manager,
+on Linux through systemd. See [check_service](../check_service.md) for the full option reference.
+
+The Windows scenarios use services every Windows has (the display names appear in the language
+of the system, German on the test machine). The Linux scenarios run in a Fedora container with
+systemd and create their own test units `shop-*.service`.
+"""
+platforms = ["windows"]
+
+# ---------------------------------------------------------------------------------------------
+# Windows: single services
+
+[[scenario]]
+id = "win-running"
+group = "Windows: single services"
+title = "A service must run"
+explain = "`--name` takes the service name. The print spooler runs, so the check is OK."
+[[scenario.step]]
+check = "check_service --name Spooler"
+exit = 0
+expect = ["OK - Spooler (Druckwarteschlange) is running", "'services'=1;;;0 'problems'=0;;;0"]
+
+[[scenario]]
+id = "win-display-name"
+group = "Windows: single services"
+title = "By display name, in any case"
+explain = """
+`--name` also matches the display name shown in the Services console, and case does not matter.
+`druckwarteschlange` finds the print spooler.
+"""
+[[scenario.step]]
+check = "check_service --name druckwarteschlange"
+exit = 0
+expect = ["OK - Spooler (Druckwarteschlange) is running"]
+
+[[scenario]]
+id = "win-several"
+group = "Windows: single services"
+title = "Several services, all must run"
+explain = "Repeat `--name`. The check is OK only if every service runs."
+[[scenario.step]]
+check = "check_service --name EventLog --name RpcSs --name Dnscache"
+exit = 0
+expect = ["OK - all 3 services are running"]
+
+[[scenario]]
+id = "win-one-stopped"
+group = "Windows: single services"
+title = "One of several services is stopped"
+explain = """
+If one service is not running, the check is CRITICAL and names it. The remote registry is
+disabled and stopped on the test machine.
+"""
+[[scenario.step]]
+check = "check_service --name EventLog --name RemoteRegistry"
+exit = 2
+expect = ["CRITICAL - 1 of 2 not running: RemoteRegistry (stopped)", "[CRITICAL] RemoteRegistry (Remoteregistrierung): stopped, start disabled"]
+
+[[scenario]]
+id = "win-list"
+group = "Windows: single services"
+title = "Show every checked service"
+explain = "`--list` shows every checked service with its state and start type, not only the problems."
+[[scenario.step]]
+check = "check_service --name Spooler --name W32Time --name RemoteRegistry --list"
+exit = 2
+expect = ["[OK] Spooler (Druckwarteschlange): running, start auto", "[OK] W32Time (Windows-Zeitgeber): running, start auto (delayed, trigger)", "[CRITICAL] RemoteRegistry"]
+
+[[scenario]]
+id = "win-expect-stopped"
+group = "Windows: single services"
+title = "A service must be stopped"
+explain = "`--expect stopped` turns it around: the remote registry must stay off for security reasons."
+[[scenario.step]]
+check = "check_service --name RemoteRegistry --expect stopped"
+exit = 0
+expect = ["OK - RemoteRegistry (Remoteregistrierung) is stopped"]
+
+[[scenario]]
+id = "win-expect-stopped-running"
+group = "Windows: single services"
+title = "A service that should be stopped is running"
+explain = "With `--expect stopped` a running service is CRITICAL."
+[[scenario.step]]
+check = "check_service --name Spooler --expect stopped"
+exit = 2
+expect = ["CRITICAL - ", "Spooler (running)"]
+
+[[scenario]]
+id = "win-not-found"
+group = "Windows: single services"
+title = "A service that does not exist"
+explain = "A name that matches no service is CRITICAL: the software may have been uninstalled, or the name is wrong."
+[[scenario.step]]
+check = "check_service --name MyAppService"
+exit = 2
+expect = ["CRITICAL - service not found: MyAppService"]
+
+[[scenario]]
+id = "win-pending"
+group = "Windows: single services"
+title = "A service that is starting or stopping"
+explain = """
+While a service is starting, stopping or paused, the check reports WARNING: it is neither clearly
+running nor clearly stopped. If it stays like that, the service hangs.
+"""
+manual = "starting and stopping services needs administrator rights, and the pending state only lasts a moment."
+[[scenario.step]]
+check = "check_service --name MyAppService"
+exit = 1
+
+# ---------------------------------------------------------------------------------------------
+# Windows: patterns
+
+[[scenario]]
+id = "win-glob"
+group = "Windows: patterns"
+title = "All services with a name pattern"
+explain = """
+`--match glob` allows `*`, e.g. `MSSQL*` for all SQL Server instances. Here `Rpc*` finds three
+services; the RPC locator is a manual service and stopped, so the check is CRITICAL.
+"""
+[[scenario.step]]
+check = "check_service --name 'Rpc*' --match glob --list"
+exit = 2
+expect = ["CRITICAL - 1 of 3 not running: RpcLocator (stopped)", "[OK] RpcSs"]
+
+[[scenario]]
+id = "win-exclude"
+group = "Windows: patterns"
+title = "Patterns with exceptions"
+explain = "`--exclude` leaves out services that are allowed to be stopped."
+[[scenario.step]]
+check = "check_service --name 'Rpc*' --match glob --exclude RpcLocator"
+exit = 0
+expect = ["OK - all 2 services are running"]
+
+[[scenario]]
+id = "win-substring"
+group = "Windows: patterns"
+title = "Part of the display name"
+explain = "`--match substring` finds every service whose name or display name contains the text, e.g. a vendor name."
+[[scenario.step]]
+check = "check_service --name Ereignisprotokoll --match substring --list"
+exit = 0
+expect = ["[OK] EventLog (Windows-Ereignisprotokoll): running"]
+
+[[scenario]]
+id = "win-regex"
+group = "Windows: patterns"
+title = "Regular expression"
+explain = "`--match regex`: `^(EventLog|RpcSs)$` selects exactly these two services."
+[[scenario.step]]
+check = "check_service --name '^(EventLog|RpcSs)$' --match regex"
+exit = 0
+expect = ["OK - all 2 services are running"]
+
+# ---------------------------------------------------------------------------------------------
+# Windows: automatic services
+
+[[scenario]]
+id = "win-auto"
+group = "Windows: all automatic services"
+title = "Every automatic service must run"
+explain = """
+`--auto` checks all services with start type *automatic* (also delayed), but not trigger-start
+services, which start on demand. On the test machine some updater services are stopped by design.
+At most five problems are named in the status line, all of them in the long output.
+"""
+[[scenario.step]]
+check = "check_service --auto"
+exit = 2
+expect = ["CRITICAL - ", "not running:", "'problems'="]
+
+[[scenario]]
+id = "win-auto-exclude"
+group = "Windows: all automatic services"
+title = "Automatic services with known exceptions"
+explain = """
+Services that are allowed to be stopped are excluded, here with patterns because their names
+contain version numbers. Now every remaining automatic service runs.
+"""
+[[scenario.step]]
+check = "check_service --auto --match glob --exclude 'GoogleUpdater*' --exclude 'Intel(R) TPM*' --exclude MapsBroker"
+exit = 0
+expect = ["OK - all ", "services are running"]
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options and time restrictions
+
+[[scenario]]
+id = "usage-thresholds"
+group = "Wrong options"
+title = "Thresholds are not used"
+explain = "A service is either in the expected state or not; there is nothing to count. `-w`/`-c` are rejected, see `--expect`."
+[[scenario.step]]
+check = "check_service --name Spooler -w 1"
+exit = 3
+expect = ["UNKNOWN - check_service has no thresholds; -w/-c are not used (see --expect)"]
+
+[[scenario]]
+id = "usage-nothing"
+group = "Wrong options"
+title = "Neither --name nor --auto"
+explain = "The check must know which services to check."
+[[scenario.step]]
+check = "check_service"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+[[scenario]]
+id = "skip-weekday"
+group = "Checking only at certain times"
+title = "Not during the maintenance window"
+explain = "During maintenance a stopped service is expected. On skipped days the check reports OK (the scenario skips today)."
+[[scenario.step]]
+check = "check_service --name RemoteRegistry --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]
+
+# ---------------------------------------------------------------------------------------------
+# Linux
+
+[[scenario]]
+id = "linux-running"
+group = "Linux (systemd)"
+title = "A service must run"
+explain = """
+On Linux `--name` is the unit name, with or without `.service`. The test unit `shop-web` is a
+simple long-running service.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-web.service"
+content = """
+[Unit]
+Description=Shop web server
+
+[Service]
+ExecStart=/bin/sleep infinity
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl restart shop-web"
+say = "Start it with `systemctl start shop-web`."
+[[scenario.step]]
+check = "check_service --name shop-web"
+exit = 0
+expect = ["OK - shop-web.service (Shop web server) is running"]
+[[scenario.step]]
+check = "check_service --name shop-web.service"
+exit = 0
+expect = ["OK - shop-web.service (Shop web server) is running"]
+
+[[scenario]]
+id = "linux-description"
+group = "Linux (systemd)"
+title = "By description"
+explain = "The description of a loaded unit works as well, like the display name on Windows."
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-web.service"
+content = """
+[Unit]
+Description=Shop web server
+
+[Service]
+ExecStart=/bin/sleep infinity
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl restart shop-web"
+say = "Start it with `systemctl start shop-web`."
+[[scenario.step]]
+check = "check_service --name 'shop web server'"
+exit = 0
+expect = ["OK - shop-web.service (Shop web server) is running"]
+
+[[scenario]]
+id = "linux-stopped"
+group = "Linux (systemd)"
+title = "A stopped service"
+explain = "A service that was stopped normally is *stopped*: CRITICAL with the default `--expect running`, OK with `--expect stopped`."
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-web.service"
+content = """
+[Unit]
+Description=Shop web server
+
+[Service]
+ExecStart=/bin/sleep infinity
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl stop shop-web"
+say = "The service is stopped: `systemctl stop shop-web`."
+[[scenario.step]]
+check = "check_service --name shop-web"
+exit = 2
+expect = ["CRITICAL - 1 of 1 not running: shop-web.service (stopped)", "[CRITICAL] shop-web.service (Shop web server): stopped"]
+[[scenario.step]]
+check = "check_service --name shop-web --expect stopped"
+exit = 0
+expect = ["OK - shop-web.service (Shop web server) is stopped"]
+
+[[scenario]]
+id = "linux-failed"
+group = "Linux (systemd)"
+title = "A failed service"
+explain = """
+A service whose program exited with an error is *failed*. That is always CRITICAL, even with
+`--expect stopped`: a crash is never the expected state.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-db.service"
+content = """
+[Unit]
+Description=Shop database
+
+[Service]
+ExecStart=/bin/sh -c 'echo "cannot open data directory"; exit 1'
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl reset-failed shop-db 2>/dev/null; systemctl start shop-db; sleep 1"
+say = "Try to start it: `systemctl start shop-db` (the program exits with code 1)."
+[[scenario.step]]
+check = "check_service --name shop-db"
+exit = 2
+expect = ["CRITICAL - 1 of 1 not running: shop-db.service (failed)"]
+[[scenario.step]]
+check = "check_service --name shop-db --expect stopped"
+exit = 2
+expect = ["CRITICAL - 1 of 1 not stopped: shop-db.service (failed)"]
+
+[[scenario]]
+id = "linux-oneshot-finished"
+group = "Linux (systemd)"
+title = "A setup script that ran successfully"
+explain = """
+A oneshot service does its job and ends. If its last run was successful, it is *finished*, which
+counts as OK. That is why `--auto` does not alert for setup scripts that ran at boot.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-setup.service"
+content = """
+[Unit]
+Description=Shop setup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/true
+
+[Install]
+WantedBy=multi-user.target
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl enable shop-setup 2>/dev/null && systemctl start shop-setup"
+say = "Enable it and run it once: `systemctl enable shop-setup && systemctl start shop-setup` (at boot this happens by itself)."
+[[scenario.step]]
+check = "check_service --name shop-setup"
+exit = 0
+expect = ["OK - shop-setup.service (Shop setup) is finished"]
+
+[[scenario]]
+id = "linux-oneshot-unloaded"
+group = "Linux (systemd)"
+title = "A finished script that nothing refers to"
+explain = """
+systemd removes inactive units from memory when nothing refers to them, and forgets their last
+result. A oneshot service that is not enabled and was started by hand is then just *stopped*:
+CRITICAL. Enable such services (as setup scripts usually are), or check them with
+`--expect stopped`.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-cleanup.service"
+content = """
+[Unit]
+Description=Shop cleanup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/true
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl start shop-cleanup"
+say = "Run it once by hand: `systemctl start shop-cleanup`."
+[[scenario.step]]
+check = "check_service --name shop-cleanup"
+exit = 2
+expect = ["CRITICAL - 1 of 1 not running: shop-cleanup.service (stopped)"]
+[[scenario.step]]
+check = "check_service --name shop-cleanup --expect stopped"
+exit = 0
+expect = ["OK - shop-cleanup.service (Shop cleanup) is stopped"]
+
+[[scenario]]
+id = "linux-oneshot-remain"
+group = "Linux (systemd)"
+title = "A oneshot service that stays active"
+explain = "With `RemainAfterExit=yes` a oneshot service stays *active (exited)* after its run; that counts as running."
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-firewall.service"
+content = """
+[Unit]
+Description=Shop firewall rules
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl restart shop-firewall"
+say = "Run it: `systemctl start shop-firewall`."
+[[scenario.step]]
+check = "check_service --name shop-firewall"
+exit = 0
+expect = ["OK - shop-firewall.service (Shop firewall rules) is running"]
+
+[[scenario]]
+id = "linux-condition"
+group = "Linux (systemd)"
+title = "A start condition that is not met"
+explain = """
+A unit with a condition (`ConditionPathExists=`, `ConditionVirtualization=`, …) is skipped on
+machines where the condition is false. That is *skipped*, which counts as OK.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-gpu.service"
+content = """
+[Unit]
+Description=Shop GPU worker
+ConditionPathExists=/dev/nvidia0
+
+[Service]
+ExecStart=/bin/sleep infinity
+
+[Install]
+WantedBy=multi-user.target
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl enable shop-gpu 2>/dev/null && systemctl start shop-gpu"
+say = "Enable and start it: `systemctl enable --now shop-gpu` (there is no GPU, so systemd skips it)."
+[[scenario.step]]
+check = "check_service --name shop-gpu"
+exit = 0
+expect = ["OK - shop-gpu.service (Shop GPU worker) is skipped (condition not met)"]
+
+[[scenario]]
+id = "linux-socket"
+group = "Linux (systemd)"
+title = "A service started on demand by a socket"
+explain = """
+A socket-activated daemon only starts when the first connection arrives. While its socket unit
+is active, the stopped service is *waiting for activation*, which counts as OK.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-echo.socket"
+content = """
+[Unit]
+Description=Shop echo socket
+
+[Socket]
+ListenStream=127.0.0.1:7777
+Accept=no
+"""
+[[scenario.step]]
+file = "/etc/systemd/system/shop-echo.service"
+content = """
+[Unit]
+Description=Shop echo daemon
+
+[Service]
+ExecStart=/bin/sleep infinity
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl stop shop-echo.service; systemctl restart shop-echo.socket"
+say = "Start only the socket: `systemctl start shop-echo.socket`."
+[[scenario.step]]
+check = "check_service --name shop-echo"
+exit = 0
+expect = ["OK - shop-echo.service (Shop echo daemon) is waiting for activation"]
+
+[[scenario]]
+id = "linux-activating"
+group = "Linux (systemd)"
+title = "A service that does not finish starting"
+explain = """
+While a service is starting (*activating*), the check reports WARNING (start pending). If it
+stays like that, the service hangs during start.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-slow.service"
+content = """
+[Unit]
+Description=Shop slow starter
+
+[Service]
+ExecStartPre=/bin/sleep 120
+ExecStart=/bin/sleep infinity
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl stop shop-slow; systemctl start --no-block shop-slow; sleep 1"
+say = "Start it: `systemctl start --no-block shop-slow` (its start takes 2 minutes)."
+[[scenario.step]]
+check = "check_service --name shop-slow"
+exit = 1
+expect = ["WARNING - 1 of 1 not running: shop-slow.service (start pending)"]
+[[scenario.step]]
+run = "systemctl stop --no-block shop-slow"
+hidden = true
+
+[[scenario]]
+id = "linux-deactivating"
+group = "Linux (systemd)"
+title = "A service that does not finish stopping"
+explain = "While a service is stopping (*deactivating*), the check reports WARNING (stop pending)."
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-sticky.service"
+content = """
+[Unit]
+Description=Shop sticky service
+
+[Service]
+ExecStart=/bin/sleep infinity
+ExecStop=/bin/sleep 120
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl restart shop-sticky && systemctl stop --no-block shop-sticky; sleep 1"
+say = "Start it and then stop it: `systemctl stop --no-block shop-sticky` (stopping takes 2 minutes)."
+[[scenario.step]]
+check = "check_service --name shop-sticky"
+exit = 1
+expect = ["WARNING - 1 of 1 not running: shop-sticky.service (stop pending)"]
+[[scenario.step]]
+run = "systemctl kill --signal=KILL shop-sticky; systemctl stop shop-sticky; systemctl reset-failed shop-sticky"
+hidden = true
+
+[[scenario]]
+id = "linux-reloading"
+group = "Linux (systemd)"
+title = "A service that is reloading"
+explain = "While a service reloads its configuration, the check reports WARNING (reloading)."
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-proxy.service"
+content = """
+[Unit]
+Description=Shop proxy
+
+[Service]
+ExecStart=/bin/sleep infinity
+ExecReload=/bin/sleep 120
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl restart shop-proxy && systemctl reload --no-block shop-proxy; sleep 1"
+say = "Start it and reload it: `systemctl reload --no-block shop-proxy` (the reload takes 2 minutes)."
+[[scenario.step]]
+check = "check_service --name shop-proxy"
+exit = 1
+expect = ["WARNING - 1 of 1 not running: shop-proxy.service (reloading)"]
+[[scenario.step]]
+run = "systemctl kill --signal=KILL shop-proxy; systemctl stop shop-proxy; systemctl reset-failed shop-proxy"
+hidden = true
+
+[[scenario]]
+id = "linux-alias"
+group = "Linux (systemd)"
+title = "A service by its alias"
+explain = "An alias (`Alias=` in the unit, created by `systemctl enable`) leads to the real unit."
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-web.service"
+content = """
+[Unit]
+Description=Shop web server
+
+[Service]
+ExecStart=/bin/sleep infinity
+
+[Install]
+Alias=www.service
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl reenable shop-web 2>/dev/null && systemctl restart shop-web"
+say = "Enable and start it: `systemctl enable --now shop-web`."
+[[scenario.step]]
+check = "check_service --name www"
+exit = 0
+expect = ["OK - www.service (Shop web server) is running"]
+[[scenario.step]]
+run = "systemctl disable shop-web 2>/dev/null"
+hidden = true
+
+[[scenario]]
+id = "linux-template"
+group = "Linux (systemd)"
+title = "Instances of a template"
+explain = """
+Template units (`shop-worker@.service`) run as instances like `shop-worker@orders`. A single
+instance can be named directly; `--match glob` finds all of them. The template itself is skipped.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-worker@.service"
+content = """
+[Unit]
+Description=Shop worker for queue %i
+
+[Service]
+ExecStart=/bin/sleep infinity
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl restart shop-worker@orders shop-worker@mails && systemctl stop shop-worker@reports 2>/dev/null; true"
+say = "Start two instances: `systemctl start shop-worker@orders shop-worker@mails`."
+[[scenario.step]]
+check = "check_service --name shop-worker@orders"
+exit = 0
+expect = ["OK - shop-worker@orders.service (Shop worker for queue orders) is running"]
+[[scenario.step]]
+check = "check_service --name 'shop-worker@*' --match glob --list"
+exit = 0
+expect = ["OK - all 2 services are running", "[OK] shop-worker@mails.service", "[OK] shop-worker@orders.service"]
+
+[[scenario]]
+id = "linux-substring"
+group = "Linux (systemd)"
+title = "Patterns on Linux"
+explain = "`--match substring`, `glob` and `regex` work like on Windows and compare unit names and descriptions."
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-web.service"
+content = """
+[Unit]
+Description=Shop web server
+
+[Service]
+ExecStart=/bin/sleep infinity
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl restart shop-web"
+say = "Start `shop-web`."
+[[scenario.step]]
+check = "check_service --name '^shop-(web|www)\\.service$' --match regex --list"
+exit = 0
+expect = ["shop-web.service"]
+
+[[scenario]]
+id = "linux-not-found"
+group = "Linux (systemd)"
+title = "A unit that does not exist"
+explain = "A unit that systemd does not know is CRITICAL."
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_service --name shop-mail"
+exit = 2
+expect = ["CRITICAL - service not found: shop-mail"]
+
+[[scenario]]
+id = "linux-auto"
+group = "Linux (systemd)"
+title = "Every enabled service must run"
+explain = """
+`--auto` on Linux checks all services whose unit file is `enabled`. Finished oneshot services,
+skipped ones and socket-activated ones count as OK. In the container `systemd-oomd` and
+`systemd-resolved` cannot start (missing privileges) and are excluded; the enabled but failed
+`shop-db` is reported.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "/etc/systemd/system/shop-db.service"
+content = """
+[Unit]
+Description=Shop database
+
+[Service]
+ExecStart=/bin/sh -c 'echo "cannot open data directory"; exit 1'
+
+[Install]
+WantedBy=multi-user.target
+"""
+[[scenario.step]]
+run = "systemctl daemon-reload && systemctl enable shop-db 2>/dev/null && systemctl reset-failed shop-db 2>/dev/null; systemctl start shop-db; sleep 1"
+say = "`shop-db` is enabled (`systemctl enable shop-db`) but fails to start."
+[[scenario.step]]
+check = "check_service --auto --exclude systemd-oomd --exclude systemd-resolved"
+exit = 2
+expect = ["CRITICAL - 1 of ", "not running: shop-db.service (failed)", "[CRITICAL] shop-db.service (Shop database): failed, start enabled"]
+[[scenario.step]]
+check = "check_service --auto --exclude systemd-oomd --exclude systemd-resolved --exclude shop-db"
+exit = 0
+expect = ["OK - all ", "automatic services ok: ", "inactive as intended"]
+say = "With `shop-db` excluded as well, every enabled service is fine:"
+[[scenario.step]]
+run = "systemctl disable shop-db 2>/dev/null; systemctl reset-failed shop-db"
+hidden = true

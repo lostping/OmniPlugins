@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>check_perfcounter – Kurvendiagramm</title>
+  <!-- frame: lostping dark grey, border in the plugin accent colour -->
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="#2B2F36" stroke="#EC4899" stroke-width="14"/>
+  <!-- symbol (white) -->
+  <polyline points="48,42 48,154 146,154" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="66,128 88,96 108,114 130,64 150,80" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- lostping ping dot with two signal arcs, same place on every icon -->
+  <g fill="none" stroke="#0077DD" stroke-width="12" stroke-linecap="round">
+    <path d="M168 198 A30 30 0 0 1 198 168"/>
+    <path d="M148 198 A50 50 0 0 1 198 148"/>
+  </g>
+  <circle cx="198" cy="198" r="14" fill="#0077DD"/>
+</svg>

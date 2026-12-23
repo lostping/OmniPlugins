@@ -1,0 +1,1386 @@
+plugin = "check_file"
+title = "check_file scenarios"
+intro = """
+`check_file` looks at the files in a directory: how many there are, how old the oldest or
+newest one is, how big the largest one is, or how much space they take together. See
+[check_file](../check_file.md) for the full option reference.
+
+The scenarios were run on Windows. Linux behaves the same; the differences are shown in
+[Linux specifics](#linux-specifics).
+"""
+platforms = ["windows"]
+
+[fixture.spool]
+describe = """
+an import folder with four files directly inside and two more in subfolders:
+`invoice-001.xml` (5 minutes old, 1,200 bytes), `invoice-002.xml` (45 minutes, 800 bytes),
+`invoice-003.json` (2 hours, 15,000 bytes), `notes.txt` (3 days, 40 bytes),
+`archive\\invoice-000.xml` (1 day, 900 bytes) and `archive\\2025\\old.xml` (30 days, 500 bytes).
+"""
+[[fixture.spool.step]]
+file = "invoice-001.xml"
+size = 1200
+age = "5m"
+[[fixture.spool.step]]
+file = "invoice-002.xml"
+size = 800
+age = "45m"
+[[fixture.spool.step]]
+file = "invoice-003.json"
+size = 15000
+age = "2h"
+[[fixture.spool.step]]
+file = "notes.txt"
+size = 40
+age = "3d"
+[[fixture.spool.step]]
+file = "archive/invoice-000.xml"
+size = 900
+age = "1d"
+[[fixture.spool.step]]
+file = "archive/2025/old.xml"
+size = 500
+age = "30d"
+[[fixture.spool.step]]
+touch = "archive/2025"
+age = "30d"
+[[fixture.spool.step]]
+touch = "archive"
+age = "1d"
+
+[fixture.jobs]
+describe = """
+a job folder with three job directories: `job-17` (10 minutes old, one 2,000-byte file),
+`job-18` (3 hours old, two files with 5,000 bytes together) and `job-19` (empty, 4 hours old).
+"""
+[[fixture.jobs.step]]
+file = "job-17/result.dat"
+size = 2000
+[[fixture.jobs.step]]
+file = "job-18/part1.dat"
+size = 3000
+[[fixture.jobs.step]]
+file = "job-18/part2.dat"
+size = 2000
+[[fixture.jobs.step]]
+mkdir = "job-19"
+[[fixture.jobs.step]]
+touch = "job-17"
+age = "10m"
+[[fixture.jobs.step]]
+touch = "job-18"
+age = "3h"
+[[fixture.jobs.step]]
+touch = "job-19"
+age = "4h"
+
+# ---------------------------------------------------------------------------------------------
+# Counting files
+
+[[scenario]]
+id = "count-measure"
+group = "Counting files"
+title = "Just count the files"
+explain = """
+Without `-w`/`-c` the check only measures. It is always OK and reports the number of files
+as performance data, which is handy for graphs. Only files directly in the folder count;
+the subfolder `archive` is not a file.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir}"
+exit = 0
+expect = ["OK - 4 files match '*'", "'count'=4"]
+
+[[scenario]]
+id = "count-thresholds"
+group = "Counting files"
+title = "Warn when too many files are waiting"
+explain = """
+`-w 2 -c 5` means: up to 2 files are fine, 3 to 5 files are a WARNING, more than 5 files are
+CRITICAL. With 4 files waiting the check warns.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} -w 2 -c 5"
+exit = 1
+expect = ["WARNING - 4 files match"]
+
+[[scenario]]
+id = "count-critical"
+group = "Counting files"
+title = "Critical when far too many files are waiting"
+explain = "The same folder with lower limits: more than 3 files is CRITICAL. CRITICAL always wins over WARNING."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} -w 1 -c 3"
+exit = 2
+expect = ["CRITICAL - 4 files match"]
+
+[[scenario]]
+id = "count-ok"
+group = "Counting files"
+title = "Everything below the limits"
+explain = "With 4 files and limits of 10 and 20 the check is OK."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} -w 10 -c 20"
+exit = 0
+expect = ["OK - 4 files match", "'count'=4;10;20;0"]
+
+[[scenario]]
+id = "count-at-least-one"
+group = "Counting files"
+title = "At least one file must exist"
+explain = """
+`-c 1:` means "at least 1". An export job should leave a `.csv` file; as long as there is none
+the check is CRITICAL. After the export has run it is OK.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.csv' -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 files match '*.csv'"]
+[[scenario.step]]
+file = "export.csv"
+content = "id;amount\n1;100\n"
+say = "The export job writes `export.csv`:"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.csv' -c 1:"
+exit = 0
+expect = ["OK - 1 file matches '*.csv'"]
+
+[[scenario]]
+id = "count-exactly-one"
+group = "Counting files"
+title = "Exactly one file"
+explain = """
+`-c 1:1` alerts unless there is exactly one file, for example a lock file of an application
+that must run exactly once. Two lock files mean something went wrong.
+"""
+[[scenario.step]]
+file = "app.lock"
+content = "4711"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.lock' -c 1:1"
+exit = 0
+expect = ["OK - 1 file matches '*.lock'"]
+[[scenario.step]]
+file = "app-2.lock"
+content = "4712"
+say = "A second instance leaves another lock file `app-2.lock`:"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.lock' -c 1:1"
+exit = 2
+expect = ["CRITICAL - 2 files match '*.lock'"]
+
+[[scenario]]
+id = "count-none-allowed"
+group = "Counting files"
+title = "No file may be there at all"
+explain = """
+`-c 0` means "at most 0": any file is CRITICAL. Typical for an error folder that should
+always be empty. `--list` shows which files are there.
+"""
+[[scenario.step]]
+check = "check_file --path {dir} -c 0"
+exit = 0
+expect = ["OK - 0 files match"]
+[[scenario.step]]
+file = "failed-order-4711.xml"
+content = "<order id=\"4711\"/>"
+say = "An order could not be processed and lands in the error folder:"
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --list"
+exit = 2
+expect = ["CRITICAL - 1 file matches", "failed-order-4711.xml"]
+
+[[scenario]]
+id = "count-inside-range"
+group = "Counting files"
+title = "Alert inside a range with @"
+explain = """
+Normally a range says what is fine. With `@` it says what is bad: `-w @3:5` warns if there
+are 3 to 5 files and is OK with fewer or more. This is rarely needed, but possible.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} -w @3:5"
+exit = 1
+expect = ["WARNING - 4 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} -w @5:9"
+exit = 0
+expect = ["OK - 4 files match"]
+
+[[scenario]]
+id = "count-between"
+group = "Counting files"
+title = "The number must be within a band"
+explain = """
+`-w 2:3 -c 1:6` means: 2 or 3 files are fine; 1, or 4 to 6 files are a WARNING; none or more
+than 6 files are CRITICAL.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} -w 2:3 -c 1:6"
+exit = 1
+expect = ["WARNING - 4 files match"]
+
+[[scenario]]
+id = "name-pattern"
+group = "Counting files"
+title = "Only files with a certain name"
+explain = "`--name '*.xml'` only counts XML files. `notes.txt` and the JSON file are ignored."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.xml' --list"
+exit = 0
+expect = ["OK - 2 files match '*.xml'", "invoice-001.xml", "invoice-002.xml"]
+expect_not = ["notes.txt"]
+
+[[scenario]]
+id = "name-alternatives"
+group = "Counting files"
+title = "Several extensions at once"
+explain = "Curly braces list alternatives: `*.{xml,json}` matches XML and JSON files."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.{xml,json}'"
+exit = 0
+expect = ["OK - 3 files match '*.{xml,json}'"]
+
+[[scenario]]
+id = "name-wildcards"
+group = "Counting files"
+title = "Single-character wildcards"
+explain = """
+`?` stands for exactly one character, `[12]` for one of the listed characters.
+`invoice-00[12].xml` matches the first two invoices, not the third one.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name 'invoice-00[12].xml' --list"
+exit = 0
+expect = ["2 files match", "invoice-001.xml", "invoice-002.xml"]
+expect_not = ["invoice-003"]
+[[scenario.step]]
+check = "check_file --path {dir} --name 'invoice-00?.*'"
+exit = 0
+expect = ["3 files match"]
+
+[[scenario]]
+id = "name-case"
+group = "Counting files"
+title = "Upper and lower case in names"
+explain = """
+Names are compared without regard to case by default, so `*.XML` also finds `invoice-001.xml`.
+With `--case-sensitive` the case must match exactly.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.XML'"
+exit = 0
+expect = ["2 files match '*.XML'"]
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.XML' --case-sensitive"
+exit = 0
+expect = ["0 files match '*.XML'"]
+
+[[scenario]]
+id = "recursive"
+group = "Counting files"
+title = "Include subfolders"
+explain = """
+`--recursive` also searches all subfolders. Now the two files in `archive` and
+`archive\\2025` count too.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.xml' --recursive --list"
+exit = 0
+expect = ["4 files match '*.xml'", "old.xml", "invoice-000.xml"]
+
+[[scenario]]
+id = "max-depth"
+group = "Counting files"
+title = "Limit how deep subfolders are searched"
+explain = """
+`--max-depth 2` searches the folder itself (level 1) and its direct subfolders (level 2), but
+not deeper. `archive\\2025\\old.xml` on level 3 is left out.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.xml' --recursive --max-depth 2 --list"
+exit = 0
+expect = ["3 files match '*.xml'", "invoice-000.xml"]
+expect_not = ["old.xml"]
+
+[[scenario]]
+id = "empty-folder"
+group = "Counting files"
+title = "An empty folder"
+explain = "An empty folder is simply 0 files. With `-c 0` that is OK."
+[[scenario.step]]
+check = "check_file --path {dir} -c 0"
+exit = 0
+expect = ["OK - 0 files match '*'"]
+
+# ---------------------------------------------------------------------------------------------
+# Filters
+
+[[scenario]]
+id = "older-than"
+group = "Filtering by age and size"
+title = "Files stuck for too long"
+explain = """
+`--older-than 30m` only counts files older than 30 minutes. Together with `-c 0` this reports
+files that have been waiting too long: new files are fine, stuck ones are not.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 30m -c 0 --list"
+exit = 2
+expect = ["CRITICAL - 3 files match", "invoice-002.xml", "invoice-003.json", "notes.txt"]
+expect_not = ["invoice-001"]
+
+[[scenario]]
+id = "older-than-warn"
+group = "Filtering by age and size"
+title = "Warn at the first stuck file, critical from several"
+explain = "`--older-than 1h -w 0 -c 1`: one stuck file is a WARNING, two or more are CRITICAL."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.xml' --older-than 30m -w 0 -c 1"
+exit = 1
+expect = ["WARNING - 1 file matches '*.xml'"]
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 1h -w 0 -c 1"
+exit = 2
+expect = ["CRITICAL - 2 files match"]
+
+[[scenario]]
+id = "newer-than"
+group = "Filtering by age and size"
+title = "Fresh files must arrive"
+explain = """
+`--newer-than 1h -c 1:` only counts files from the last hour and requires at least one. This
+shows that a supplier still delivers. In the second run nothing new arrived within 1 minute.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --newer-than 1h -c 1:"
+exit = 0
+expect = ["OK - 2 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} --newer-than 1m -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 files match"]
+
+[[scenario]]
+id = "older-and-newer"
+group = "Filtering by age and size"
+title = "Files of a certain age band"
+explain = "Both filters together: older than 30 minutes but newer than 1 day. Only the 45-minute and the 2-hour file are in this band."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 30m --newer-than 1d --list"
+exit = 0
+expect = ["2 files match", "invoice-002.xml", "invoice-003.json"]
+
+[[scenario]]
+id = "larger-than"
+group = "Filtering by age and size"
+title = "Count only big files"
+explain = "`--larger-than 1KB` only counts files bigger than 1,000 bytes."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --larger-than 1KB -w 0 --list"
+exit = 1
+expect = ["WARNING - 2 files match", "invoice-001.xml", "invoice-003.json"]
+
+[[scenario]]
+id = "smaller-than-empty"
+group = "Filtering by age and size"
+title = "Find empty files"
+explain = """
+`--smaller-than 1B` counts files with 0 bytes. An export that writes an empty file has failed,
+even though the file exists.
+"""
+[[scenario.step]]
+file = "export-1.csv"
+content = "id;amount\n1;100\n"
+[[scenario.step]]
+file = "export-2.csv"
+say = "Create the empty file `C:\\omni\\data\\export-2.csv`"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.csv' --smaller-than 1B -c 0 --list"
+exit = 2
+expect = ["CRITICAL - 1 file matches '*.csv'", "export-2.csv"]
+
+[[scenario]]
+id = "size-band"
+group = "Filtering by age and size"
+title = "Files of a certain size band"
+explain = "`--larger-than 500B --smaller-than 1000B` counts files between 500 and 1,000 bytes."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --recursive --larger-than 500B --smaller-than 1000B --list"
+exit = 0
+expect = ["2 files match", "invoice-002.xml", "invoice-000.xml"]
+
+[[scenario]]
+id = "on-day"
+group = "Filtering by age and size"
+title = "Files from today"
+explain = """
+`--on-day` only counts files whose time is today (local date), no matter how many hours ago.
+The 3-day-old `notes.txt` does not count.
+"""
+[[scenario.step]]
+file = "today.csv"
+content = "written today"
+[[scenario.step]]
+file = "notes.txt"
+content = "old"
+age = "3d"
+[[scenario.step]]
+check = "check_file --path {dir} --on-day -c 1: --list"
+exit = 0
+expect = ["OK - 1 file matches", "today.csv"]
+expect_not = ["notes.txt"]
+
+[[scenario]]
+id = "on-day-yesterday"
+group = "Filtering by age and size"
+title = "Files from yesterday"
+explain = """
+`--day-offset -1` shifts `--on-day` to yesterday. The file written exactly one day ago counts,
+today's file does not.
+"""
+[[scenario.step]]
+file = "today.csv"
+content = "today"
+[[scenario.step]]
+file = "yesterday.csv"
+content = "yesterday"
+age = "1d"
+[[scenario.step]]
+check = "check_file --path {dir} --on-day --day-offset -1 -c 1: --list"
+exit = 0
+expect = ["OK - 1 file matches", "yesterday.csv"]
+expect_not = ["today.csv"]
+
+[[scenario]]
+id = "time-created"
+group = "Filtering by age and size"
+title = "Use the creation time instead of the modification time"
+explain = """
+A file that was created 3 hours ago but changed a minute ago is old by creation time and new by
+modification time. `--time created` uses the creation time.
+"""
+[[scenario.step]]
+file = "report.txt"
+content = "updated"
+[[scenario.step]]
+run = "(Get-Item report.txt).CreationTime = (Get-Date).AddHours(-3)"
+say = "Its creation time is set to 3 hours ago (the modification time stays at now)."
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 1h"
+exit = 0
+expect = ["0 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 1h --time created"
+exit = 0
+expect = ["1 file matches"]
+
+[[scenario]]
+id = "time-accessed"
+group = "Filtering by age and size"
+title = "Files nobody has read for a long time"
+explain = """
+`--time accessed` uses the last access time, for example to find files nobody has opened for
+a week. (Windows only updates access times if this is enabled; the scenario sets the time
+explicitly.)
+"""
+[[scenario.step]]
+file = "used.txt"
+content = "read every day"
+[[scenario.step]]
+file = "forgotten.txt"
+content = "nobody reads this"
+[[scenario.step]]
+run = "(Get-Item forgotten.txt).LastAccessTime = (Get-Date).AddDays(-10)"
+say = "The last access of `forgotten.txt` is set to 10 days ago."
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 7d --time accessed -w 0 --list"
+exit = 1
+expect = ["WARNING - 1 file matches", "forgotten.txt"]
+
+# ---------------------------------------------------------------------------------------------
+# Age of files
+
+[[scenario]]
+id = "age-oldest"
+group = "Age of the oldest or newest file"
+title = "Age of the oldest file"
+explain = """
+`--mode age` checks the age of the oldest file directly: warn after 30 minutes, critical after
+1 hour. The 2-hour-old JSON file makes it CRITICAL.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name 'invoice*' --mode age -w 30m -c 1h"
+exit = 2
+expect = ["CRITICAL - oldest of 3 files is 2h", "invoice-003.json"]
+
+[[scenario]]
+id = "age-warning"
+group = "Age of the oldest or newest file"
+title = "Oldest file only slightly too old"
+explain = "Only the XML files: the oldest is 45 minutes old, which is above 30 minutes (WARNING) but below 1 hour."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.xml' --mode age -w 30m -c 1h"
+exit = 1
+expect = ["WARNING - oldest of 2 files is 45m", "invoice-002.xml"]
+
+[[scenario]]
+id = "age-empty-ok"
+group = "Age of the oldest or newest file"
+title = "Empty folder in age mode"
+explain = """
+If nothing matches there is no oldest file. By default that is OK: an empty queue has no stuck
+files.
+"""
+[[scenario.step]]
+check = "check_file --path {dir} --mode age -w 30m -c 1h"
+exit = 0
+expect = ["OK - no files match"]
+
+[[scenario]]
+id = "age-empty-warning"
+group = "Age of the oldest or newest file"
+title = "Treat an empty folder as a problem"
+explain = "`--if-empty warning` turns \"nothing found\" into a WARNING (also possible: `ok`, `critical`, `unknown`)."
+[[scenario.step]]
+check = "check_file --path {dir} --mode age -w 30m -c 1h --if-empty warning"
+exit = 1
+expect = ["WARNING - no files match"]
+
+[[scenario]]
+id = "age-newest"
+group = "Age of the oldest or newest file"
+title = "Is the log file still written?"
+explain = """
+`--newest` checks the newest file instead of the oldest. If the newest log file is older than
+15 minutes, the application has probably stopped writing.
+"""
+[[scenario.step]]
+file = "app-1.log"
+content = "old log"
+age = "2d"
+[[scenario.step]]
+file = "app-2.log"
+content = "current log"
+age = "20m"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.log' --mode age --newest -w 15m -c 1h"
+exit = 1
+expect = ["WARNING - newest of 2 files is 20m", "app-2.log"]
+[[scenario.step]]
+append = "app-2.log"
+content = "\nnew line"
+say = "The application writes a new line to `app-2.log`:"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.log' --mode age --newest -w 15m -c 1h"
+exit = 0
+expect = ["OK - newest of 2 files is"]
+
+[[scenario]]
+id = "age-newest-empty"
+group = "Age of the oldest or newest file"
+title = "No log file at all"
+explain = """
+With `--newest`, nothing found is CRITICAL by default: if there should be a recent file and
+there is none at all, something is wrong. `--if-empty ok` changes that.
+"""
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.log' --mode age --newest -c 1h"
+exit = 2
+expect = ["CRITICAL - no files match '*.log'"]
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.log' --mode age --newest -c 1h --if-empty ok"
+exit = 0
+expect = ["OK - no files match '*.log'"]
+
+[[scenario]]
+id = "age-list"
+group = "Age of the oldest or newest file"
+title = "List the files with their age"
+explain = "`--list` shows the matching files, oldest first, with their age."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --mode age -w 1d -c 7d --list"
+exit = 1
+expect = ["WARNING - oldest of 4 files is 3d", "notes.txt (3d", "invoice-001.xml (5m"]
+
+[[scenario]]
+id = "age-future"
+group = "Age of the oldest or newest file"
+title = "File time in the future"
+explain = """
+A file whose time lies in the future (wrong clock on the sender) counts as age 0, it does not
+lead to a negative age.
+"""
+[[scenario.step]]
+file = "future.txt"
+content = "from the future"
+[[scenario.step]]
+run = "(Get-Item future.txt).LastWriteTime = (Get-Date).AddHours(5)"
+say = "Its modification time is set to 5 hours in the future."
+[[scenario.step]]
+check = "check_file --path {dir} --mode age -c 1h"
+exit = 0
+expect = ["OK - oldest of 1 file is 0s", "'age'=0s"]
+
+# ---------------------------------------------------------------------------------------------
+# Sizes
+
+[[scenario]]
+id = "size-largest"
+group = "Size of the largest file"
+title = "Size of the largest file"
+explain = """
+`--mode size` checks the size of the largest file: warn above 10 KB, critical above 1 MB. The
+15,000-byte JSON file is above 10 KB.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --mode size -w 10KB -c 1MB"
+exit = 1
+expect = ["WARNING - largest of 4 files is 14.65 KiB", "invoice-003.json", "'size'=15000B;10000;1000000;0"]
+
+[[scenario]]
+id = "size-list"
+group = "Size of the largest file"
+title = "List all files with their sizes"
+explain = "`--list` shows the files with age and size, oldest first."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.xml' --mode size -c 1MB --list"
+exit = 0
+expect = ["OK - largest of 2 files is 1.17 KiB", "invoice-002.xml (45m old, 800 B)"]
+
+[[scenario]]
+id = "size-binary-units"
+group = "Size of the largest file"
+title = "Decimal and binary units"
+explain = """
+`KB`, `MB`, `GB` are multiples of 1000, `KiB`, `MiB`, `GiB` multiples of 1024. 15,000 bytes
+are more than 14KiB (14,336 bytes) but less than 15KB (15,000 bytes is not above the limit).
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --mode size -c 14KiB"
+exit = 2
+expect = ["CRITICAL - largest of 4 files"]
+[[scenario.step]]
+check = "check_file --path {dir} --mode size -c 15KB"
+exit = 0
+expect = ["OK - largest of 4 files"]
+
+[[scenario]]
+id = "size-ambiguous"
+group = "Size of the largest file"
+title = "Ambiguous size unit"
+explain = """
+`10G` could mean 10 GB or 10 GiB, so it is rejected with UNKNOWN instead of guessing. Write
+`10GB` or `10GiB`.
+"""
+[[scenario.step]]
+check = "check_file --path {dir} --mode size -c 10G"
+exit = 3
+expect = ["UNKNOWN - invalid threshold range '10G'", "ambiguous"]
+
+[[scenario]]
+id = "size-empty"
+group = "Size of the largest file"
+title = "No file to measure"
+explain = "If nothing matches in size mode, the check is OK by default (`--if-empty` changes it)."
+[[scenario.step]]
+check = "check_file --path {dir} --mode size -c 1MB"
+exit = 0
+expect = ["OK - no files match"]
+[[scenario.step]]
+check = "check_file --path {dir} --mode size -c 1MB --if-empty critical"
+exit = 2
+expect = ["CRITICAL - no files match"]
+
+# ---------------------------------------------------------------------------------------------
+# Directory size
+
+[[scenario]]
+id = "dirsize-total"
+group = "Total size of a folder"
+title = "Total size of a folder tree"
+explain = """
+`--mode dirsize` adds up the sizes of all files, always including subfolders. The six files
+take 18,440 bytes.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --mode dirsize -w 10KB -c 100KB"
+exit = 1
+expect = ["WARNING - total size 18.01 KiB of 6 files", "'size'=18440B;10000;100000;0"]
+
+[[scenario]]
+id = "dirsize-depth"
+group = "Total size of a folder"
+title = "Only the top level"
+explain = "`--max-depth 1` only adds up the files directly in the folder."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --mode dirsize --max-depth 1"
+exit = 0
+expect = ["OK - total size 16.64 KiB of 4 files", "'size'=17040B"]
+
+[[scenario]]
+id = "dirsize-name"
+group = "Total size of a folder"
+title = "Only certain files"
+explain = "With `--name '*.xml'` only XML files are added up, in all subfolders."
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.xml' --mode dirsize"
+exit = 0
+expect = ["of 4 files matching '*.xml'", "'size'=3400B"]
+
+[[scenario]]
+id = "dirsize-minimum"
+group = "Total size of a folder"
+title = "A folder must contain at least a certain amount"
+explain = """
+`-c 1MB:` means "at least 1 MB". A data folder that suddenly holds almost nothing points to a
+failed copy job.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --mode dirsize -c 1MB:"
+exit = 2
+expect = ["CRITICAL - total size 18.01 KiB"]
+
+# ---------------------------------------------------------------------------------------------
+# Directories
+
+[[scenario]]
+id = "dirs-count"
+group = "Folders instead of files"
+title = "Count subfolders"
+explain = "`--dirs` counts folders instead of files, for example one folder per running job."
+fixture = "jobs"
+[[scenario.step]]
+check = "check_file --path {dir} --dirs -w 2 -c 10"
+exit = 1
+expect = ["WARNING - 3 directories match"]
+
+[[scenario]]
+id = "dirs-older"
+group = "Folders instead of files"
+title = "Job folders that are too old"
+explain = "With `--older-than 2h` only job folders older than 2 hours count: `job-18` and `job-19`."
+fixture = "jobs"
+[[scenario.step]]
+check = "check_file --path {dir} --dirs --older-than 2h -c 0 --list"
+exit = 2
+expect = ["CRITICAL - 2 directories match", "job-18", "job-19"]
+expect_not = ["job-17"]
+
+[[scenario]]
+id = "dirs-size"
+group = "Folders instead of files"
+title = "Largest subfolder"
+explain = "In size mode the size of a folder is the total of all files inside it. `job-18` holds 5,000 bytes."
+fixture = "jobs"
+[[scenario.step]]
+check = "check_file --path {dir} --dirs --mode size -w 4KB --list"
+exit = 1
+expect = ["WARNING - largest of 3 directories is 4.88 KiB", "job-18"]
+
+# ---------------------------------------------------------------------------------------------
+# Date placeholders
+
+[[scenario]]
+id = "placeholder-today"
+group = "File names with dates"
+title = "Today's log file must exist and be current"
+explain = """
+`{yyyy-MM-dd}` in the name is replaced by today's date. The check looks for exactly today's
+file and checks how old it is.
+"""
+[[scenario.step]]
+file = "app_<date-1:%Y-%m-%d>.log"
+content = "yesterday"
+age = "1d"
+[[scenario.step]]
+file = "app_<date:%Y-%m-%d>.log"
+content = "today"
+age = "5m"
+[[scenario.step]]
+check = "check_file --path {dir} --name 'app_{yyyy-MM-dd}.log' --mode age --newest -w 10m -c 30m"
+exit = 0
+expect = ["OK - newest of 1 file is 5m", "app_<date:%Y-%m-%d>.log"]
+
+[[scenario]]
+id = "placeholder-missing"
+group = "File names with dates"
+title = "Today's file is missing"
+explain = "Only yesterday's file exists. Today's file is not there, so the check is CRITICAL."
+[[scenario.step]]
+file = "app_<date-1:%Y-%m-%d>.log"
+content = "yesterday"
+age = "1d"
+[[scenario.step]]
+check = "check_file --path {dir} --name 'app_{yyyy-MM-dd}.log' -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 files match 'app_<date:%Y-%m-%d>.log'"]
+
+[[scenario]]
+id = "placeholder-yesterday"
+group = "File names with dates"
+title = "Yesterday's backup in a dated folder"
+explain = """
+Placeholders also work in the path. `--day-offset -1` uses yesterday's date for all
+placeholders: the backup of yesterday must be in the folder of yesterday's month.
+"""
+[[scenario.step]]
+file = "<date-1:%Y>/<date-1:%m>/db_<date-1:%Y-%m-%d>.dump"
+size = 4096
+[[scenario.step]]
+check = "check_file --path '{dir}\\{yyyy}\\{MM}' --name 'db_{yyyy-MM-dd}.dump' --day-offset -1 -c 1:"
+exit = 0
+expect = ["OK - 1 file matches 'db_<date-1:%Y-%m-%d>.dump'"]
+
+[[scenario]]
+id = "placeholder-week"
+group = "File names with dates"
+title = "Calendar week and spaces"
+explain = """
+`{KW}` is the ISO calendar week with two digits. `[S]` stands for a space, so the pattern can be
+written without quoting problems.
+"""
+[[scenario.step]]
+file = "KW<date:%V>/Weekly Report Sales.pdf"
+size = 2048
+[[scenario.step]]
+check = "check_file --path '{dir}\\KW{KW}' --name 'Weekly[S]Report*.pdf' -c 1:"
+exit = 0
+expect = ["OK - 1 file matches 'Weekly Report*.pdf'"]
+
+[[scenario]]
+id = "placeholder-names"
+group = "File names with dates"
+title = "Month and day names"
+explain = "`{MMM}` is the short month name (`Mar`), `{ddd}` the short day name (`Sat`), always in English."
+[[scenario.step]]
+file = "sales-<date:%b>-<date:%a>.csv"
+content = "1;2;3"
+[[scenario.step]]
+check = "check_file --path {dir} --name 'sales-{MMM}-{ddd}.csv' -c 1:"
+exit = 0
+expect = ["OK - 1 file matches 'sales-<date:%b>-<date:%a>.csv'"]
+
+[[scenario]]
+id = "placeholder-unknown"
+group = "File names with dates"
+title = "Unknown placeholder"
+explain = "A typo in a placeholder is a configuration error and reported as UNKNOWN, with the list of valid tokens."
+[[scenario.step]]
+check = "check_file --path {dir} --name 'app_{yyyy-MM-tt}.log'"
+exit = 3
+expect = ["UNKNOWN - placeholder '{yyyy-MM-tt}'"]
+
+# ---------------------------------------------------------------------------------------------
+# Incremental
+
+[[scenario]]
+id = "incremental-first"
+group = "Only new files (incremental)"
+title = "Report each new crash dump once"
+explain = """
+`--incremental` only counts files that were not there in the last run. The check remembers the
+files in a state file (`--state-file`; without it a default location is used). The first run
+counts every file; the second run finds nothing new and is OK again.
+"""
+[[scenario.step]]
+file = "crash-1.dmp"
+size = 100
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.dmp' --incremental --state-file {state} -c 0"
+exit = 2
+expect = ["CRITICAL - 1 new matching file ('*.dmp'", "first run", "'new'=1"]
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.dmp' --incremental --state-file {state} -c 0"
+exit = 0
+expect = ["OK - 0 new matching files", "since last run"]
+[[scenario.step]]
+file = "crash-2.dmp"
+size = 100
+say = "The application crashes again and writes `crash-2.dmp`:"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.dmp' --incremental --state-file {state} -c 0 --list"
+exit = 2
+expect = ["CRITICAL - 1 new matching file", "crash-2.dmp"]
+expect_not = ["crash-1.dmp"]
+
+[[scenario]]
+id = "incremental-recreated"
+group = "Only new files (incremental)"
+title = "Deleted and created again"
+explain = """
+A file that disappears and comes back counts as new again. A file that is only overwritten
+under the same name does not.
+"""
+[[scenario.step]]
+file = "upload.zip"
+size = 10
+[[scenario.step]]
+check = "check_file --path {dir} --incremental --state-file {state}"
+exit = 0
+expect = ["1 new matching file"]
+[[scenario.step]]
+file = "upload.zip"
+size = 20
+say = "`upload.zip` is overwritten with new content:"
+[[scenario.step]]
+check = "check_file --path {dir} --incremental --state-file {state}"
+exit = 0
+expect = ["0 new matching files"]
+[[scenario.step]]
+remove = "upload.zip"
+[[scenario.step]]
+check = "check_file --path {dir} --incremental --state-file {state}"
+exit = 0
+expect = ["0 new matching files"]
+[[scenario.step]]
+file = "upload.zip"
+size = 30
+say = "`upload.zip` is uploaded again:"
+[[scenario.step]]
+check = "check_file --path {dir} --incremental --state-file {state}"
+exit = 0
+expect = ["1 new matching file"]
+
+[[scenario]]
+id = "incremental-hold"
+group = "Only new files (incremental)"
+title = "Keep the alert for a while"
+explain = """
+If a check runs every minute, a single alert is easy to miss. `--hold 10s` keeps counting new
+files of earlier runs for 10 seconds (in practice e.g. `--hold 1h`). The status line names the
+newest file's age. After the hold time the check is OK again.
+"""
+[[scenario.step]]
+file = "crash-1.dmp"
+size = 100
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.dmp' --incremental --hold 10s --state-file {state} -c 0"
+exit = 2
+expect = ["CRITICAL - 1 matching file in the last 10s (1 new)"]
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.dmp' --incremental --hold 10s --state-file {state} -c 0"
+exit = 2
+expect = ["CRITICAL", "newest:", "'new'=0"]
+say = "Run again right away: nothing new, but the file from the last run is still held:"
+[[scenario.step]]
+sleep = "11s"
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.dmp' --incremental --hold 10s --state-file {state} -c 0"
+exit = 0
+expect = ["OK - 0 matching files in the last 10s"]
+
+[[scenario]]
+id = "incremental-filter"
+group = "Only new files (incremental)"
+title = "Report each stuck file once"
+explain = """
+With a filter, "new" means "newly matching". `--older-than 2s` plus `--incremental` reports every
+file once, at the moment it becomes too old (in practice e.g. `--older-than 30m`).
+"""
+[[scenario.step]]
+file = "order.xml"
+content = "<order/>"
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 2s --incremental --state-file {state} -c 0"
+exit = 0
+expect = ["OK - 0 new matching files"]
+[[scenario.step]]
+sleep = "3s"
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 2s --incremental --state-file {state} -c 0 --list"
+exit = 2
+expect = ["CRITICAL - 1 new matching file", "order.xml"]
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 2s --incremental --state-file {state} -c 0"
+exit = 0
+expect = ["OK - 0 new matching files"]
+
+[[scenario]]
+id = "incremental-first-run-limit"
+group = "Only new files (incremental)"
+title = "Do not report the whole archive on the first run"
+explain = """
+The first run counts every matching file. Together with `--newer-than 1h` only recent files
+count as new, so a folder with years of old files does not raise one huge alert.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --recursive --newer-than 1h --incremental --state-file {state} -c 10"
+exit = 0
+expect = ["OK - 2 new matching files", "first run"]
+
+[[scenario]]
+id = "incremental-age"
+group = "Only new files (incremental)"
+title = "Age of the new files"
+explain = """
+`--incremental` works in every mode. In age mode it checks the oldest of the files that are new
+since the last run, e.g. files that arrive already too old (copied from a backlog).
+"""
+[[scenario.step]]
+file = "a.xml"
+content = "<a/>"
+[[scenario.step]]
+check = "check_file --path {dir} --mode age --incremental --state-file {state} -c 1h"
+exit = 0
+expect = ["OK - oldest of 1 new file", "first run"]
+[[scenario.step]]
+file = "late.xml"
+content = "<late/>"
+age = "3h"
+say = "A file arrives that was written 3 hours ago:"
+[[scenario.step]]
+check = "check_file --path {dir} --mode age --incremental --state-file {state} -c 1h"
+exit = 2
+expect = ["CRITICAL - oldest of 1 new file is 3h", "late.xml", "since last run"]
+
+[[scenario]]
+id = "incremental-size"
+group = "Only new files (incremental)"
+title = "Largest of the new files"
+explain = "In size mode the check looks at the largest file that arrived since the last run."
+[[scenario.step]]
+file = "small.bin"
+size = 100
+[[scenario.step]]
+check = "check_file --path {dir} --mode size --incremental --state-file {state} -c 1KB"
+exit = 0
+expect = ["OK - largest of 1 new file"]
+[[scenario.step]]
+file = "huge.bin"
+size = 5000
+say = "A 5,000-byte file is uploaded:"
+[[scenario.step]]
+check = "check_file --path {dir} --mode size --incremental --state-file {state} -c 1KB"
+exit = 2
+expect = ["CRITICAL - largest of 1 new file is 4.88 KiB", "huge.bin"]
+
+[[scenario]]
+id = "incremental-hold-mode"
+group = "Only new files (incremental)"
+title = "--hold only works when counting"
+explain = "`--hold` keeps counting earlier new files, which only makes sense in count mode. Elsewhere it is UNKNOWN."
+[[scenario.step]]
+check = "check_file --path {dir} --mode age --incremental --hold 1h --state-file {state}"
+exit = 3
+expect = ["UNKNOWN - --hold is only valid with --mode count"]
+
+# ---------------------------------------------------------------------------------------------
+# Missing folders and errors
+
+[[scenario]]
+id = "missing-dir"
+group = "Missing folders and read errors"
+title = "The folder does not exist"
+explain = "A missing folder is CRITICAL: something that should be there is gone (a drive is not mounted, a share is missing)."
+[[scenario.step]]
+check = "check_file --path '{dir}\\gone' -c 0"
+exit = 2
+expect = ["CRITICAL - directory not found"]
+
+[[scenario]]
+id = "missing-ok"
+group = "Missing folders and read errors"
+title = "The folder may be missing"
+explain = "Some folders are only created when needed. `--missing-ok` treats a missing folder as empty."
+[[scenario.step]]
+check = "check_file --path '{dir}\\gone' -c 0 --missing-ok"
+exit = 0
+expect = ["OK"]
+
+[[scenario]]
+id = "path-is-file"
+group = "Missing folders and read errors"
+title = "The path is a file, not a folder"
+explain = "`--path` must be a folder. A file there is a configuration error, so the check reports UNKNOWN."
+[[scenario.step]]
+file = "notes.txt"
+content = "text"
+[[scenario.step]]
+check = "check_file --path '{dir}\\notes.txt'"
+exit = 3
+expect = ["UNKNOWN - ", "is not a directory"]
+
+[[scenario]]
+id = "unreadable-default"
+group = "Missing folders and read errors"
+title = "A subfolder cannot be read"
+explain = """
+If a subfolder cannot be read (no permission), the result might be incomplete. By default the
+check is then at least WARNING and names the problem. The `errors` performance value counts
+the entries that could not be read.
+"""
+[[scenario.step]]
+file = "ok.txt"
+content = "readable"
+[[scenario.step]]
+file = "locked/secret.txt"
+content = "hidden"
+[[scenario.step]]
+run = "icacls locked /deny \"${env:USERNAME}:(OI)(CI)(RD)\" | Out-Null"
+say = "Reading the folder `locked` is denied for the user running the check."
+[[scenario.step]]
+check = "check_file --path {dir} --recursive -c 10"
+exit = 1
+expect = ["WARNING", "'errors'=1"]
+
+[[scenario]]
+id = "unreadable-ok"
+group = "Missing folders and read errors"
+title = "Ignore unreadable subfolders"
+explain = "`--on-error ok` only reports read errors in the output; the state is decided by the thresholds alone."
+[[scenario.step]]
+file = "ok.txt"
+content = "readable"
+[[scenario.step]]
+file = "locked/secret.txt"
+content = "hidden"
+[[scenario.step]]
+run = "icacls locked /deny \"${env:USERNAME}:(OI)(CI)(RD)\" | Out-Null"
+say = "Reading the folder `locked` is denied for the user running the check."
+[[scenario.step]]
+check = "check_file --path {dir} --recursive -c 10 --on-error ok"
+exit = 0
+expect = ["OK", "'errors'=1"]
+
+[[scenario]]
+id = "unreadable-critical"
+group = "Missing folders and read errors"
+title = "Unreadable subfolders are critical"
+explain = "`--on-error critical` makes every read error CRITICAL, for cases where a complete result is essential."
+[[scenario.step]]
+file = "locked/secret.txt"
+content = "hidden"
+[[scenario.step]]
+run = "icacls locked /deny \"${env:USERNAME}:(OI)(CI)(RD)\" | Out-Null"
+say = "Reading the folder `locked` is denied for the user running the check."
+[[scenario.step]]
+check = "check_file --path {dir} --recursive -c 10 --on-error critical"
+exit = 2
+expect = ["CRITICAL"]
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options
+
+[[scenario]]
+id = "usage-no-path"
+group = "Wrong options"
+title = "--path is missing"
+explain = "Without `--path` the check does not know where to look. Wrong options are always UNKNOWN, never CRITICAL."
+[[scenario.step]]
+check = "check_file -c 0"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+[[scenario]]
+id = "usage-bad-duration"
+group = "Wrong options"
+title = "Invalid duration"
+explain = "`30x` is not a duration. Valid units are `ms`, `s`, `m`, `h`, `d`, `w`."
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 30x"
+exit = 3
+expect = ["UNKNOWN", "30x"]
+
+[[scenario]]
+id = "usage-bad-range"
+group = "Wrong options"
+title = "Invalid threshold range"
+explain = "In `5:2` the start is larger than the end. The check reports this instead of guessing."
+[[scenario.step]]
+check = "check_file --path {dir} -w 5:2"
+exit = 3
+expect = ["UNKNOWN - invalid threshold range '5:2': start is greater than end"]
+
+[[scenario]]
+id = "usage-bad-mode"
+group = "Wrong options"
+title = "Unknown mode"
+explain = "Only `count`, `age`, `size` and `dirsize` are valid modes."
+[[scenario.step]]
+check = "check_file --path {dir} --mode biggest"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+# ---------------------------------------------------------------------------------------------
+# Time restrictions
+
+[[scenario]]
+id = "skip-weekday"
+group = "Checking only at certain times"
+title = "Do not check on certain weekdays"
+explain = """
+`--skip-weekday` names days on which the check does not run and simply reports OK. In this
+example today is skipped, so the stuck files are not reported. (The scenario always uses the
+current weekday.)
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 30m -c 0 --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]
+
+[[scenario]]
+id = "only-between"
+group = "Checking only at certain times"
+title = "Check only during a time window"
+explain = """
+`--only-between` limits the check to time windows. Outside of them it reports OK without
+checking. The first command uses a window that ended an hour ago, the second one a window
+around the current time, so the check really runs.
+"""
+fixture = "spool"
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 30m -c 0 --only-between {now-3h}-{now-1h}"
+exit = 0
+expect = ["OK - check suppressed outside of"]
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 30m -c 0 --only-between {now-1h}-{now+1h}"
+exit = 2
+expect = ["CRITICAL - 3 files match"]
+
+# ---------------------------------------------------------------------------------------------
+# Linux
+
+[[scenario]]
+id = "linux-hidden"
+group = "Linux specifics"
+title = "Hidden files"
+explain = """
+On Linux, files starting with a dot are "hidden". `check_file` counts them like any other file;
+`*` matches them too.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = ".cache-entry"
+content = "x"
+[[scenario.step]]
+file = "visible.txt"
+content = "x"
+[[scenario.step]]
+check = "check_file --path {dir} --list"
+exit = 0
+expect = ["2 files match '*'", ".cache-entry"]
+
+[[scenario]]
+id = "linux-unreadable"
+group = "Linux specifics"
+title = "Folder without read permission"
+explain = """
+A folder with mode `000` cannot be read by a normal user. The check counts what it can read
+and reports WARNING by default.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "ok.txt"
+content = "readable"
+[[scenario.step]]
+file = "locked/secret.txt"
+content = "hidden"
+[[scenario.step]]
+run = "chmod 000 locked"
+say = "`chmod 000 locked` takes away all permissions on the folder."
+[[scenario.step]]
+check = "check_file --path {dir} --recursive -c 10"
+exit = 1
+expect = ["WARNING", "'errors'=1"]
+
+[[scenario]]
+id = "linux-created"
+group = "Linux specifics"
+title = "Creation time on Linux"
+explain = """
+Linux stores the creation time ("birth time") on most filesystems (ext4, XFS, Btrfs, tmpfs),
+and the check reads it with `statx` (kernel 4.11 or newer). Unlike on Windows it cannot be
+changed afterwards, so the example goes the other way: a file created just now whose
+modification time is 3 hours old. On a filesystem without creation times (FAT, many network
+filesystems) `--time created` reports UNKNOWN.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "new.txt"
+content = "just created"
+age = "3h"
+say = "The file is created now, its modification time is set to 3 hours ago."
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 1h"
+exit = 0
+expect = ["OK - 1 file matches"]
+[[scenario.step]]
+check = "check_file --path {dir} --time created --newer-than 1h -c 1:"
+exit = 0
+expect = ["OK - 1 file matches"]
+
+[[scenario]]
+id = "linux-symlink"
+group = "Linux specifics"
+title = "Symbolic links"
+explain = """
+A symbolic link to a file counts as a file. Its age and size are those of the target. A link to
+a folder is not followed when searching recursively, so a link loop cannot hang the check.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "data/real.txt"
+size = 300
+[[scenario.step]]
+run = "ln -s data/real.txt link.txt && ln -s .. data/loop"
+say = "`link.txt` points to `data/real.txt`, `data/loop` points back to the parent folder."
+[[scenario.step]]
+check = "check_file --path {dir} --recursive --list"
+exit = 0
+expect = ["link.txt", "real.txt"]
+
+[[scenario]]
+id = "linux-case"
+group = "Linux specifics"
+title = "Upper and lower case on Linux"
+explain = """
+Linux filesystems distinguish `Report.PDF` and `report.pdf` as two files. The name pattern is
+still case-insensitive by default, so `*.pdf` finds both; `--case-sensitive` only the lower-case one.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+file = "Report.PDF"
+size = 10
+[[scenario.step]]
+file = "report.pdf"
+size = 10
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.pdf'"
+exit = 0
+expect = ["2 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} --name '*.pdf' --case-sensitive"
+exit = 0
+expect = ["1 file matches"]

@@ -1,0 +1,72 @@
+{
+  "plugin": "check_file",
+  "platform": "linux",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "linux-hidden",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path /tmp/omni/data --list",
+          "exit": 0,
+          "stdout": "OK - 2 files match '*' in /tmp/omni/data | 'count'=2;;;0\n/tmp/omni/data/.cache-entry (9ms old)\n/tmp/omni/data/visible.txt (9ms old)"
+        }
+      ]
+    },
+    {
+      "id": "linux-unreadable",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path /tmp/omni/data --recursive -c 10",
+          "exit": 1,
+          "stdout": "WARNING - 1 file matches '*' in /tmp/omni/data, 1 unreadable entry | 'count'=1;;10;0 'errors'=1;;;0\nerror: /tmp/omni/data/locked: Permission denied (os error 13)"
+        }
+      ]
+    },
+    {
+      "id": "linux-created",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path /tmp/omni/data --older-than 1h",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in /tmp/omni/data | 'count'=1;;;0"
+        },
+        {
+          "command": "check_file --path /tmp/omni/data --time created --newer-than 1h -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in /tmp/omni/data | 'count'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "linux-symlink",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path /tmp/omni/data --recursive --list",
+          "exit": 0,
+          "stdout": "OK - 3 files match '*' in /tmp/omni/data | 'count'=3;;;0\n/tmp/omni/data/data/real.txt (32ms old)\n/tmp/omni/data/link.txt (28ms old)\n/tmp/omni/data/data/loop (27ms old)"
+        }
+      ]
+    },
+    {
+      "id": "linux-case",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path /tmp/omni/data --name '*.pdf'",
+          "exit": 0,
+          "stdout": "OK - 2 files match '*.pdf' in /tmp/omni/data | 'count'=2;;;0"
+        },
+        {
+          "command": "check_file --path /tmp/omni/data --name '*.pdf' --case-sensitive",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*.pdf' in /tmp/omni/data | 'count'=1;;;0"
+        }
+      ]
+    }
+  ]
+}

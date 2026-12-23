@@ -1,0 +1,23 @@
+[package]
+name = "check_eventlog"
+description = "Monitoring plugin (Windows): count matching events in a Windows event log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+omni-core.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_EventLog"] }
+
+[build-dependencies]
+omni-build.workspace = true
+
+[lints]
+workspace = true

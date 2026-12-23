@@ -1,0 +1,194 @@
+{
+  "plugin": "check_service",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "win-running",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name Spooler",
+          "exit": 0,
+          "stdout": "OK - Spooler (Druckwarteschlange) is running | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "win-display-name",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name druckwarteschlange",
+          "exit": 0,
+          "stdout": "OK - Spooler (Druckwarteschlange) is running | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "win-several",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name EventLog --name RpcSs --name Dnscache",
+          "exit": 0,
+          "stdout": "OK - all 3 services are running | 'services'=3;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "win-one-stopped",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name EventLog --name RemoteRegistry",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 2 not running: RemoteRegistry (stopped) | 'services'=2;;;0 'problems'=1;;;0\n[CRITICAL] RemoteRegistry (Remoteregistrierung): stopped, start disabled"
+        }
+      ]
+    },
+    {
+      "id": "win-list",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name Spooler --name W32Time --name RemoteRegistry --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 3 not running: RemoteRegistry (stopped) | 'services'=3;;;0 'problems'=1;;;0\n[CRITICAL] RemoteRegistry (Remoteregistrierung): stopped, start disabled\n[OK] Spooler (Druckwarteschlange): running, start auto\n[OK] W32Time (Windows-Zeitgeber): running, start auto (delayed, trigger)"
+        }
+      ]
+    },
+    {
+      "id": "win-expect-stopped",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name RemoteRegistry --expect stopped",
+          "exit": 0,
+          "stdout": "OK - RemoteRegistry (Remoteregistrierung) is stopped | 'services'=1;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "win-expect-stopped-running",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name Spooler --expect stopped",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 1 not stopped: Spooler (running) | 'services'=1;;;0 'problems'=1;;;0\n[CRITICAL] Spooler (Druckwarteschlange): running, start auto"
+        }
+      ]
+    },
+    {
+      "id": "win-not-found",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name MyAppService",
+          "exit": 2,
+          "stdout": "CRITICAL - service not found: MyAppService | 'services'=0;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "win-glob",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name 'Rpc*' --match glob --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 3 not running: RpcLocator (stopped) | 'services'=3;;;0 'problems'=1;;;0\n[OK] RpcEptMapper (RPC-Endpunktzuordnung): running, start auto\n[CRITICAL] RpcLocator (RPC-Locator): stopped, start manual\n[OK] RpcSs (Remoteprozeduraufruf (RPC)): running, start auto"
+        }
+      ]
+    },
+    {
+      "id": "win-exclude",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name 'Rpc*' --match glob --exclude RpcLocator",
+          "exit": 0,
+          "stdout": "OK - all 2 services are running | 'services'=2;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "win-substring",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name Ereignisprotokoll --match substring --list",
+          "exit": 0,
+          "stdout": "OK - EventLog (Windows-Ereignisprotokoll) is running | 'services'=1;;;0 'problems'=0;;;0\n[OK] EventLog (Windows-Ereignisprotokoll): running, start auto"
+        }
+      ]
+    },
+    {
+      "id": "win-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name '^(EventLog|RpcSs)$' --match regex",
+          "exit": 0,
+          "stdout": "OK - all 2 services are running | 'services'=2;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "win-auto",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --auto",
+          "exit": 2,
+          "stdout": "CRITICAL - 4 of 85 not running: GoogleUpdaterInternalService160.0.8193.0 (stopped), GoogleUpdaterService160.0.8193.0 (stopped), Intel(R) TPM Provisioning Service (stopped), MapsBroker (stopped) | 'services'=85;;;0 'problems'=4;;;0\n[CRITICAL] GoogleUpdaterInternalService160.0.8193.0 (Google Updater Internal Service (GoogleUpdaterInternalService160.0.8193.0)): stopped, start auto\n[CRITICAL] GoogleUpdaterService160.0.8193.0 (Google Updater Service (GoogleUpdaterService160.0.8193.0)): stopped, start auto\n[CRITICAL] Intel(R) TPM Provisioning Service (Intel(R) TPM Provisioning Service): stopped, start auto\n[CRITICAL] MapsBroker (Manager für heruntergeladene Karten): stopped, start auto (delayed)"
+        }
+      ]
+    },
+    {
+      "id": "win-auto-exclude",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --auto --match glob --exclude 'GoogleUpdater*' --exclude 'Intel(R) TPM*' --exclude MapsBroker",
+          "exit": 0,
+          "stdout": "OK - all 81 automatic services are running | 'services'=81;;;0 'problems'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "usage-thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name Spooler -w 1",
+          "exit": 3,
+          "stdout": "UNKNOWN - check_service has no thresholds; -w/-c are not used (see --expect)"
+        }
+      ]
+    },
+    {
+      "id": "usage-nothing",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: the following required arguments were not provided:\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "skip-weekday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_service --name RemoteRegistry --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        }
+      ]
+    }
+  ]
+}

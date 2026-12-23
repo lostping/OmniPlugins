@@ -1,0 +1,292 @@
+{
+  "plugin": "check_perfcounter",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "measure",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' --counter '\\Memory\\Available MBytes'",
+          "exit": 0,
+          "stdout": "OK - \\Processor(_Total)\\% Processor Time = 5.1493, \\Memory\\Available MBytes = 13407 | '\\Processor(_Total)\\% Processor Time'=5.1493 '\\Memory\\Available MBytes'=13407"
+        }
+      ]
+    },
+    {
+      "id": "cpu",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' -w 80 -c 95",
+          "exit": 0,
+          "stdout": "OK - \\Processor(_Total)\\% Processor Time = 10.7207 | '\\Processor(_Total)\\% Processor Time'=10.7207;80;95"
+        }
+      ]
+    },
+    {
+      "id": "memory-minimum",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Memory\\Available MBytes' -w 2048: -c 1024:",
+          "exit": 0,
+          "stdout": "OK - \\Memory\\Available MBytes = 13408 | '\\Memory\\Available MBytes'=13408;2048:;1024:"
+        }
+      ]
+    },
+    {
+      "id": "disk-free",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\LogicalDisk(C:)\\% Free Space' -w 20: -c 10:",
+          "exit": 0,
+          "stdout": "OK - \\LogicalDisk(C:)\\% Free Space = 32.5866 | '\\LogicalDisk(C:)\\% Free Space'=32.5866;20:;10:"
+        }
+      ]
+    },
+    {
+      "id": "disk-wildcard",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\LogicalDisk(*)\\% Free Space' -w 20: -c 5: --list",
+          "exit": 1,
+          "stdout": "WARNING - \\LogicalDisk(D:)\\% Free Space = 18.4383, \\LogicalDisk(F:)\\% Free Space = 9.815, \\LogicalDisk(HarddiskVolume3)\\% Free Space = 10.9733 | '\\LogicalDisk(C:)\\% Free Space'=32.5866;20:;5: '\\LogicalDisk(D:)\\% Free Space'=18.4383;20:;5: '\\LogicalDisk(E:)\\% Free Space'=42.3367;20:;5: '\\LogicalDisk(F:)\\% Free Space'=9.815;20:;5: '\\LogicalDisk(HarddiskVolume3)\\% Free Space'=10.9733;20:;5: '\\LogicalDisk(_Total)\\% Free Space'=20.645;20:;5:\n[OK] \\LogicalDisk(C:)\\% Free Space = 32.5866\n[WARNING] \\LogicalDisk(D:)\\% Free Space = 18.4383\n[OK] \\LogicalDisk(E:)\\% Free Space = 42.3367\n[WARNING] \\LogicalDisk(F:)\\% Free Space = 9.815\n[WARNING] \\LogicalDisk(HarddiskVolume3)\\% Free Space = 10.9733\n[OK] \\LogicalDisk(_Total)\\% Free Space = 20.645"
+        }
+      ]
+    },
+    {
+      "id": "disk-min",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\LogicalDisk(*)\\% Free Space' --aggregate min -w 20: -c 5:",
+          "exit": 1,
+          "stdout": "WARNING - \\LogicalDisk(*)\\% Free Space (min) = 9.815 | '\\LogicalDisk(*)\\% Free Space (min)'=9.815;20:;5:"
+        }
+      ]
+    },
+    {
+      "id": "two-counters",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\LogicalDisk(C:)\\% Free Space' --counter '\\LogicalDisk(D:)\\% Free Space' -w 10: -c 5:",
+          "exit": 0,
+          "stdout": "OK - \\LogicalDisk(C:)\\% Free Space = 32.5866, \\LogicalDisk(D:)\\% Free Space = 18.4383 | '\\LogicalDisk(C:)\\% Free Space'=32.5866;10:;5: '\\LogicalDisk(D:)\\% Free Space'=18.4383;10:;5:"
+        }
+      ]
+    },
+    {
+      "id": "process-instances",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-worker*)\\Handle Count' -w 5000 -c 10000 --list",
+          "exit": 0,
+          "stdout": "OK - \\Process(omni-worker)\\Handle Count = 62, \\Process(omni-worker#1)\\Handle Count = 62 | '\\Process(omni-worker)\\Handle Count'=62;5000;10000 '\\Process(omni-worker#1)\\Handle Count'=62;5000;10000\n[OK] \\Process(omni-worker)\\Handle Count = 62\n[OK] \\Process(omni-worker#1)\\Handle Count = 62"
+        }
+      ]
+    },
+    {
+      "id": "process-sum",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-hog*)\\Working Set' --aggregate sum -w 100000000 -c 1000000000",
+          "exit": 1,
+          "stdout": "WARNING - \\Process(omni-hog*)\\Working Set (sum) = 214056960 | '\\Process(omni-hog*)\\Working Set (sum)'=214056960;100000000;1000000000"
+        }
+      ]
+    },
+    {
+      "id": "process-max",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-worker*)\\Working Set' --aggregate max -c 100000000",
+          "exit": 0,
+          "stdout": "OK - \\Process(omni-worker*)\\Working Set (max) = 4337664 | '\\Process(omni-worker*)\\Working Set (max)'=4337664;;100000000"
+        }
+      ]
+    },
+    {
+      "id": "process-cpu",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' -w 50 -c 150",
+          "exit": 1,
+          "stdout": "WARNING - \\Process(omni-burn)\\% Processor Time = 99.637 | '\\Process(omni-burn)\\% Processor Time'=99.637;50;150"
+        }
+      ]
+    },
+    {
+      "id": "samples-avg",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' --samples 3 -w 50 -c 150",
+          "exit": 1,
+          "stdout": "WARNING - \\Process(omni-burn)\\% Processor Time = 99.6084 | '\\Process(omni-burn)\\% Processor Time'=99.6084;50;150"
+        }
+      ]
+    },
+    {
+      "id": "samples-median",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' --samples 5 --interval 500ms --reduce median -w 80 -c 95",
+          "exit": 0,
+          "stdout": "OK - \\Processor(_Total)\\% Processor Time = 7.1693 | '\\Processor(_Total)\\% Processor Time'=7.1693;80;95"
+        }
+      ]
+    },
+    {
+      "id": "samples-max",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' --samples 3 --interval 500ms --reduce max -w 50 -c 150",
+          "exit": 1,
+          "stdout": "WARNING - \\Process(omni-burn)\\% Processor Time = 99.2211 | '\\Process(omni-burn)\\% Processor Time'=99.2211;50;150"
+        },
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-burn)\\% Processor Time' --samples 3 --interval 500ms --reduce min -w 50 -c 150",
+          "exit": 1,
+          "stdout": "WARNING - \\Process(omni-burn)\\% Processor Time = 77.4061 | '\\Process(omni-burn)\\% Processor Time'=77.4061;50;150"
+        }
+      ]
+    },
+    {
+      "id": "missing-default",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-worker)\\Handle Count' -c 10000",
+          "exit": 3,
+          "stdout": "UNKNOWN - missing: \\Process(omni-worker)\\Handle Count: instance not found\n[MISSING] \\Process(omni-worker)\\Handle Count: instance not found"
+        }
+      ]
+    },
+    {
+      "id": "missing-critical",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Process(omni-worker)\\Handle Count' --missing critical -c 10000",
+          "exit": 2,
+          "stdout": "CRITICAL - missing: \\Process(omni-worker)\\Handle Count: instance not found\n[MISSING] \\Process(omni-worker)\\Handle Count: instance not found"
+        }
+      ]
+    },
+    {
+      "id": "missing-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\LogicalDisk(C:)\\% Free Space' --counter '\\LogicalDisk(Q:)\\% Free Space' --missing ok -c 5:",
+          "exit": 0,
+          "stdout": "OK - missing: \\LogicalDisk(Q:)\\% Free Space: instance not found, \\LogicalDisk(C:)\\% Free Space = 32.586 | '\\LogicalDisk(C:)\\% Free Space'=32.586;;5:\n[MISSING] \\LogicalDisk(Q:)\\% Free Space: instance not found"
+        }
+      ]
+    },
+    {
+      "id": "missing-object",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Procesor(_Total)\\% Processor Time'",
+          "exit": 3,
+          "stdout": "UNKNOWN - missing: \\Procesor(_Total)\\% Processor Time: object not found\n[MISSING] \\Procesor(_Total)\\% Processor Time: object not found"
+        }
+      ]
+    },
+    {
+      "id": "invalid-path",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter Processor",
+          "exit": 3,
+          "stdout": "UNKNOWN - missing: Processor: invalid counter path\n[MISSING] Processor: invalid counter path"
+        }
+      ]
+    },
+    {
+      "id": "english-names",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time'",
+          "exit": 0,
+          "stdout": "OK - \\Processor(_Total)\\% Processor Time = 10.6535 | '\\Processor(_Total)\\% Processor Time'=10.6535"
+        }
+      ]
+    },
+    {
+      "id": "localized",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --localized --counter '\\Prozessor(_Total)\\Prozessorzeit (%)' -w 80 -c 95",
+          "exit": 0,
+          "stdout": "OK - \\Prozessor(_Total)\\Prozessorzeit (%) = 5.851 | '\\Prozessor(_Total)\\Prozessorzeit (%)'=5.851;80;95"
+        },
+        {
+          "command": "check_perfcounter --localized --counter '\\Arbeitsspeicher\\Verfügbare MB' -c 1024:",
+          "exit": 0,
+          "stdout": "OK - \\Arbeitsspeicher\\Verfügbare MB = 13002 | '\\Arbeitsspeicher\\Verfügbare MB'=13002;;1024:"
+        }
+      ]
+    },
+    {
+      "id": "localized-mixed",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Prozessor(_Total)\\Prozessorzeit (%)'",
+          "exit": 3,
+          "stdout": "UNKNOWN - missing: \\Prozessor(_Total)\\Prozessorzeit (%): object not found\n[MISSING] \\Prozessor(_Total)\\Prozessorzeit (%): object not found"
+        }
+      ]
+    },
+    {
+      "id": "usage-reduce",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Memory\\Available MBytes' --reduce mean",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value 'mean' for '--reduce <REDUCE>'\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-samples",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Memory\\Available MBytes' --samples 1000",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value '1000' for '--samples <SAMPLES>': 1000 is not in 1..=600\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "only-between",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Processor(_Total)\\% Processor Time' -c 0 --only-between 19:58-21:58",
+          "exit": 0,
+          "stdout": "OK - check suppressed outside of 19:58-21:58"
+        }
+      ]
+    }
+  ]
+}

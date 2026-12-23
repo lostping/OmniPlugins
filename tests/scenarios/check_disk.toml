@@ -1,0 +1,358 @@
+plugin = "check_disk"
+title = "check_disk scenarios"
+intro = """
+`check_disk` checks the used or free space of local disks. Every disk is evaluated on its own
+and the worst state counts. See [check_disk](../check_disk.md) for the full option reference.
+
+The scenarios were run on a Windows test machine with the drives C: to F:, so the numbers are
+those of that machine. To show every state there, some thresholds are chosen deliberately low
+or high. Linux behaves the same; the differences are shown in [Linux specifics](#linux-specifics).
+"""
+platforms = ["windows"]
+
+# ---------------------------------------------------------------------------------------------
+# Used space
+
+[[scenario]]
+id = "measure-all"
+group = "Used space"
+title = "Measure all local disks"
+explain = """
+Without options the check measures every local disk and is always OK. The long output shows
+each disk with used, free and total size; the performance data can be graphed.
+"""
+[[scenario.step]]
+check = "check_disk"
+exit = 0
+expect = ["OK - ", "C:\\ ", "% used", "'C:\\ used_pct'="]
+
+[[scenario]]
+id = "percent-ok"
+group = "Used space"
+title = "One disk within the limits"
+explain = "`-w 95% -c 98%`: above 95 % used is a WARNING, above 98 % CRITICAL. Drive C: is well below that."
+[[scenario.step]]
+check = "check_disk --disk C: -w 95% -c 98%"
+exit = 0
+expect = ["OK - C:\\ ", "'C:\\ used_pct'=", "%;95;98;0;100"]
+
+[[scenario]]
+id = "percent-warning"
+group = "Used space"
+title = "Disk fuller than the warning limit"
+explain = "With the warning limit at 10 % (much lower than usual, to show the state) the disk is a WARNING."
+[[scenario.step]]
+check = "check_disk --disk C: -w 10% -c 99%"
+exit = 1
+expect = ["WARNING - C:\\ ", "WARNING: C:\\ (ntfs)"]
+
+[[scenario]]
+id = "percent-critical"
+group = "Used space"
+title = "Disk fuller than the critical limit"
+explain = "Above the critical limit the disk is CRITICAL. CRITICAL wins over WARNING."
+[[scenario.step]]
+check = "check_disk --disk C: -w 5% -c 10%"
+exit = 2
+expect = ["CRITICAL - C:\\ ", "CRITICAL: C:\\ (ntfs)"]
+
+[[scenario]]
+id = "worst-counts"
+group = "Used space"
+title = "Several disks: the worst one counts"
+explain = """
+All disks are checked with the same limits, but each on its own. The overall state is the
+worst single state, and the long output shows which disk caused it.
+"""
+[[scenario.step]]
+check = "check_disk -w 70% -c 99%"
+exit = 1
+expect = ["WARNING - ", "WARNING: ", "OK: "]
+
+[[scenario]]
+id = "drive-notation"
+group = "Used space"
+title = "Writing drive letters"
+explain = "`C:`, `c` and `C:\\` all mean the same drive."
+[[scenario.step]]
+check = "check_disk --disk c"
+exit = 0
+expect = ["OK - C:\\ "]
+[[scenario.step]]
+check = "check_disk --disk 'C:\\'"
+exit = 0
+expect = ["OK - C:\\ "]
+
+[[scenario]]
+id = "several-disks"
+group = "Used space"
+title = "Several named disks"
+explain = "Repeat `--disk` to check several disks with the same limits."
+[[scenario.step]]
+check = "check_disk --disk C: --disk D: -w 95% -c 98%"
+exit = 0
+expect = ["D:\\ ", "C:\\ "]
+expect_not = ["E:\\", "F:\\"]
+
+[[scenario]]
+id = "used-absolute"
+group = "Used space"
+title = "Used space as a size"
+explain = """
+Thresholds without `%` are sizes. `-w 100GB -c 100TB`: more than 100 GB used is a WARNING,
+more than 100 TB CRITICAL.
+"""
+[[scenario.step]]
+check = "check_disk --disk C: -w 100GB -c 100TB"
+exit = 1
+expect = ["WARNING - C:\\ ", ";100000000000;100000000000000;0;"]
+
+[[scenario]]
+id = "missing-percent"
+group = "Used space"
+title = "Forgotten percent sign"
+explain = """
+`-w 80 -c 90` without `%` means 80 and 90 **bytes**, so every disk is CRITICAL. Always write
+`80%` for percentages.
+"""
+[[scenario.step]]
+check = "check_disk --disk C: -w 80 -c 90"
+exit = 2
+expect = ["CRITICAL - C:\\ ", ";80;90;0;"]
+
+[[scenario]]
+id = "mixed-units"
+group = "Used space"
+title = "Percent and size mixed"
+explain = "Warning and critical limit must both be percentages or both be sizes. Mixing them is UNKNOWN."
+[[scenario.step]]
+check = "check_disk --disk C: -w 80% -c 50GB"
+exit = 3
+expect = ["UNKNOWN - invalid threshold range '50GB'", "do not mix % and sizes"]
+
+# ---------------------------------------------------------------------------------------------
+# Free space
+
+[[scenario]]
+id = "free-percent"
+group = "Free space"
+title = "Free space in percent"
+explain = """
+With `--free` the limits refer to free space. `-w 20%: -c 10%:` means: less than 20 % free is a
+WARNING, less than 10 % CRITICAL. The colon after the number means "at least".
+"""
+[[scenario.step]]
+check = "check_disk --disk C: --free -w 20%: -c 10%:"
+exit = 0
+expect = ["OK - C:\\ ", "% free", "'C:\\ free_pct'=", "%;20:;10:;0;100"]
+
+[[scenario]]
+id = "free-absolute"
+group = "Free space"
+title = "Free space as a size"
+explain = "`--free -w 10GB: -c 1GB:`: less than 10 GB free is a WARNING, less than 1 GB CRITICAL."
+[[scenario.step]]
+check = "check_disk --disk C: --free -w 10GB: -c 1GB:"
+exit = 0
+expect = ["OK - C:\\ ", "'C:\\ free'="]
+
+[[scenario]]
+id = "free-critical"
+group = "Free space"
+title = "Not enough free space"
+explain = "Here at least 100 TB must be free, which no disk of the test machine has: CRITICAL."
+[[scenario.step]]
+check = "check_disk --disk C: --free -c 100TB:"
+exit = 2
+expect = ["CRITICAL - C:\\ ", "CRITICAL: C:\\ (ntfs)"]
+
+[[scenario]]
+id = "free-binary"
+group = "Free space"
+title = "Binary units"
+explain = "`GiB` is 1024³ bytes, `GB` 1000³ bytes. 5 GiB are 5,368,709,120 bytes."
+[[scenario.step]]
+check = "check_disk --disk C: --free -w 20GiB: -c 5GiB:"
+exit = 0
+expect = [";21474836480:;5368709120:;0;"]
+
+[[scenario]]
+id = "forgot-colon"
+group = "Free space"
+title = "Forgotten colon with --free"
+explain = """
+`--free -c 10%` (without colon) means "at most 10 % free", so a disk with plenty of free space
+becomes CRITICAL. For free space the limits almost always need the colon: `10%:`.
+"""
+[[scenario.step]]
+check = "check_disk --disk C: --free -c 10%"
+exit = 2
+expect = ["CRITICAL - C:\\ "]
+
+# ---------------------------------------------------------------------------------------------
+# Selecting disks
+
+[[scenario]]
+id = "exclude"
+group = "Selecting disks"
+title = "All disks except some"
+explain = "`--exclude` (`-x`) skips disks; repeat it for several."
+[[scenario.step]]
+check = "check_disk -x C: -x D:"
+exit = 0
+expect = ["OK - "]
+expect_not = ["C:\\ ", "D:\\ "]
+
+[[scenario]]
+id = "match-regex"
+group = "Selecting disks"
+title = "Disks by regular expression"
+explain = "`--match regex` treats `--disk` as a regular expression: `^[C-D]:` selects C: and D:."
+[[scenario.step]]
+check = "check_disk --disk '^[C-D]:' --match regex"
+exit = 0
+expect = ["D:\\ ", "C:\\ "]
+expect_not = ["E:\\", "F:\\"]
+
+[[scenario]]
+id = "match-glob"
+group = "Selecting disks"
+title = "Disks by wildcard"
+explain = "`--match glob` allows `*` and `?`: `[EF]*` selects E: and F:."
+[[scenario.step]]
+check = "check_disk --disk '[EF]*' --match glob"
+exit = 0
+expect = ["E:\\ ", "F:\\ "]
+expect_not = ["C:\\", "D:\\"]
+
+[[scenario]]
+id = "match-substring"
+group = "Selecting disks"
+title = "Disks by part of the name"
+explain = "`--match substring` selects every disk whose mount point contains the text."
+[[scenario.step]]
+check = "check_disk --disk D --match substring"
+exit = 0
+expect = ["OK - D:\\ "]
+expect_not = ["C:\\"]
+
+[[scenario]]
+id = "fs-type"
+group = "Selecting disks"
+title = "Only certain filesystem types"
+explain = """
+`--fs-type` limits the check to filesystem types. On Windows the local disks use `ntfs`; if no
+disk has the type, the selection is empty and the check reports UNKNOWN.
+"""
+[[scenario.step]]
+check = "check_disk --fs-type ntfs"
+exit = 0
+expect = ["(ntfs)"]
+[[scenario.step]]
+check = "check_disk --fs-type ext4"
+exit = 3
+expect = ["UNKNOWN - no disks match the selection"]
+
+[[scenario]]
+id = "all-fs"
+group = "Selecting disks"
+title = "Include network and removable drives"
+explain = """
+By default network drives, removable media and pseudo filesystems are skipped. `--all-fs`
+includes them (on the test machine there are none, so the result is the same).
+"""
+[[scenario.step]]
+check = "check_disk --all-fs"
+exit = 0
+expect = ["OK - "]
+
+[[scenario]]
+id = "not-found"
+group = "Selecting disks"
+title = "A disk that does not exist"
+explain = "A named disk that is not there is CRITICAL: a drive is missing that should be there."
+[[scenario.step]]
+check = "check_disk --disk Q: -w 80% -c 90%"
+exit = 2
+expect = ["CRITICAL - disk not found: Q:"]
+
+# ---------------------------------------------------------------------------------------------
+# Time restrictions
+
+[[scenario]]
+id = "only-between"
+group = "Checking only at certain times"
+title = "No alerts during the backup window"
+explain = """
+While a backup fills the disk, an alert is expected. `--only-between` limits the check to a
+time window; outside it the check reports OK without measuring.
+"""
+[[scenario.step]]
+check = "check_disk --disk C: -c 10% --only-between {now-3h}-{now-1h}"
+exit = 0
+expect = ["OK - check suppressed outside of"]
+
+# ---------------------------------------------------------------------------------------------
+# Linux
+
+[[scenario]]
+id = "linux-root"
+group = "Linux specifics"
+title = "Mount points instead of drive letters"
+explain = """
+On Linux, disks are named by their mount point: `/`, `/home`, `/var`. The numbers match `df`:
+space reserved for root counts neither as used nor as free.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_disk --disk / --disk /home -w 90% -c 95%"
+exit = 0
+expect = ["OK - ", "/ ", "/home ", "'/home used_pct'="]
+
+[[scenario]]
+id = "linux-default-skips"
+group = "Linux specifics"
+title = "Pseudo filesystems are skipped"
+explain = """
+Without `--disk` only real local filesystems are checked. `tmpfs`, `overlay`, `proc` and the like
+are skipped, so `/tmp` (a tmpfs here) and `/dev/shm` do not appear.
+"""
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_disk"
+exit = 0
+expect = ["OK - ", "(xfs)"]
+expect_not = ["/dev/shm", "tmpfs"]
+
+[[scenario]]
+id = "linux-tmpfs"
+group = "Linux specifics"
+title = "A tmpfs must be named"
+explain = "A pseudo filesystem like `/dev/shm` can still be checked when it is named with `--disk`."
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_disk --disk /dev/shm -w 50% -c 80%"
+exit = 0
+expect = ["OK - /dev/shm ", "(tmpfs)"]
+
+[[scenario]]
+id = "linux-fs-type"
+group = "Linux specifics"
+title = "Only XFS filesystems"
+explain = "`--fs-type xfs,ext4` limits the check to these types."
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_disk --fs-type xfs,ext4 -w 90% -c 95%"
+exit = 0
+expect = ["(xfs)"]
+
+[[scenario]]
+id = "linux-glob"
+group = "Linux specifics"
+title = "All disks below a folder"
+explain = "`--match glob` with `/boot*` selects `/boot` and, if present, `/boot/efi`."
+platforms = ["linux"]
+[[scenario.step]]
+check = "check_disk --disk '/boot*' --match glob -w 80% -c 90%"
+exit = 0
+expect = ["/boot "]

@@ -1,0 +1,21 @@
+[package]
+name = "check_process"
+description = "Monitoring plugin: count running processes and check their memory and CPU usage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+omni-core.workspace = true
+sysinfo = { workspace = true, features = ["system", "user"] }
+
+[build-dependencies]
+omni-build.workspace = true
+
+[lints]
+workspace = true

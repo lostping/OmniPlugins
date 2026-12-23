@@ -1,0 +1,24 @@
+[package]
+name = "check_disk"
+description = "Monitoring plugin: used or free space of local disks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+omni-core.workspace = true
+sysinfo = { workspace = true, features = ["disk", "linux-tmpfs"] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["fs"] }
+
+[build-dependencies]
+omni-build.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,370 @@
+plugin = "common"
+title = "Shared options: thresholds, timeout, time windows"
+intro = """
+Every check understands the same thresholds, the timeout, the weekday and time-window options
+and `-v`, `--help`, `--version`. See [Output, exit codes and shared options](../options.md) for
+the reference. The scenarios use `check_file` on a folder with five files, because counting
+files gives exact, predictable numbers; the options work the same in every check.
+"""
+platforms = ["windows"]
+
+[fixture.five]
+describe = "a folder with five files `a.txt` to `e.txt` (100 bytes each)."
+[[fixture.five.step]]
+file = "a.txt"
+size = 100
+[[fixture.five.step]]
+file = "b.txt"
+size = 100
+[[fixture.five.step]]
+file = "c.txt"
+size = 100
+[[fixture.five.step]]
+file = "d.txt"
+size = 100
+[[fixture.five.step]]
+file = "e.txt"
+size = 100
+
+# ---------------------------------------------------------------------------------------------
+# Thresholds
+
+[[scenario]]
+id = "range-at-most"
+group = "Threshold ranges"
+title = "At most a number: 10"
+explain = """
+A plain number means "from 0 to this number is fine". `-c 4` alerts above 4, so five files are
+CRITICAL; `-c 5` allows exactly five.
+"""
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 4"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} -c 5"
+exit = 0
+expect = ["OK - 5 files match"]
+
+[[scenario]]
+id = "range-at-least"
+group = "Threshold ranges"
+title = "At least a number: 10:"
+explain = "A colon after the number means \"at least\": `-c 6:` alerts below 6, `-c 5:` is fine with five."
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 6:"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} -c 5:"
+exit = 0
+expect = ["OK - 5 files match"]
+
+[[scenario]]
+id = "range-between"
+group = "Threshold ranges"
+title = "Between two numbers: 10:20"
+explain = "`-c 2:4` alerts below 2 and above 4. Both bounds are included."
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 2:4"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} -c 5:9"
+exit = 0
+expect = ["OK - 5 files match"]
+
+[[scenario]]
+id = "range-inside"
+group = "Threshold ranges"
+title = "Alert inside a range: @10:20"
+explain = "With `@` the range says what is bad: `-c @3:7` alerts if the value is from 3 to 7."
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c @3:7"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} -c @6:9"
+exit = 0
+expect = ["OK - 5 files match"]
+
+[[scenario]]
+id = "range-no-lower"
+group = "Threshold ranges"
+title = "No lower bound: ~:10"
+explain = "`~` stands for minus infinity: `~:4` alerts only above 4 (negative values would be fine too)."
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c '~:4'"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+
+[[scenario]]
+id = "range-zero"
+group = "Threshold ranges"
+title = "Nothing may be found: 0"
+explain = "`-c 0` alerts as soon as there is anything at all; `-c 1:` as long as there is nothing."
+[[scenario.step]]
+check = "check_file --path {dir} -c 0"
+exit = 0
+expect = ["OK - 0 files match"]
+[[scenario.step]]
+check = "check_file --path {dir} -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 files match"]
+
+[[scenario]]
+id = "critical-wins"
+group = "Threshold ranges"
+title = "WARNING and CRITICAL together"
+explain = """
+With both thresholds the more severe state wins: five files are above the warning limit 2 and
+above the critical limit 4, so the result is CRITICAL, not WARNING.
+"""
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -w 2 -c 4"
+exit = 2
+expect = ["CRITICAL - 5 files match", "'count'=5;2;4;0"]
+[[scenario.step]]
+check = "check_file --path {dir} -w 2 -c 9"
+exit = 1
+expect = ["WARNING - 5 files match"]
+
+[[scenario]]
+id = "warn-minimum"
+group = "Threshold ranges"
+title = "Lower limits: warn below, critical further below"
+explain = "`-w 8: -c 3:` warns below 8 and is critical below 3, the usual form for \"there should be enough\"."
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -w 8: -c 3:"
+exit = 1
+expect = ["WARNING - 5 files match"]
+
+[[scenario]]
+id = "range-invalid"
+group = "Threshold ranges"
+title = "Invalid ranges"
+explain = "Wrong ranges are UNKNOWN with the reason. Wrong options never lead to CRITICAL."
+[[scenario.step]]
+check = "check_file --path {dir} -c 9:2"
+exit = 3
+expect = ["UNKNOWN - invalid threshold range '9:2': start is greater than end"]
+[[scenario.step]]
+check = "check_file --path {dir} -c ten"
+exit = 3
+expect = ["UNKNOWN - invalid threshold range 'ten'"]
+
+# ---------------------------------------------------------------------------------------------
+# Units
+
+[[scenario]]
+id = "durations"
+group = "Durations and sizes"
+title = "Durations can be combined"
+explain = """
+Durations know `ms`, `s`, `m`, `h`, `d`, `w`, can be combined (`1h30m`) and have decimals
+(`1.5h`). Both mean 90 minutes, so a file that is 2 hours old is older and a file that is
+1 hour old is not.
+"""
+[[scenario.step]]
+file = "two-hours.txt"
+size = 1
+age = "2h"
+[[scenario.step]]
+file = "one-hour.txt"
+size = 1
+age = "1h"
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 1h30m"
+exit = 0
+expect = ["1 file matches"]
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 1.5h"
+exit = 0
+expect = ["1 file matches"]
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 90m"
+exit = 0
+expect = ["1 file matches"]
+
+[[scenario]]
+id = "sizes"
+group = "Durations and sizes"
+title = "Size units"
+explain = """
+`KB`, `MB`, `GB` are multiples of 1000, `KiB`, `MiB`, `GiB` of 1024; case does not matter and
+decimals are allowed. Performance data always reports bytes: `0.25KiB` is 256 bytes.
+"""
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} --mode dirsize -w 0.25KiB -c 1kb"
+exit = 1
+expect = ["WARNING - total size 500 B", "'size'=500B;256;1000;0"]
+
+[[scenario]]
+id = "size-ambiguous"
+group = "Durations and sizes"
+title = "Ambiguous units"
+explain = "`10G` could mean GB or GiB and is rejected. A wrong duration unit is rejected as well."
+[[scenario.step]]
+check = "check_file --path {dir} --mode dirsize -c 10G"
+exit = 3
+expect = ["UNKNOWN", "ambiguous: use GB for 1000-based or GiB for 1024-based"]
+[[scenario.step]]
+check = "check_file --path {dir} --older-than 5x"
+exit = 3
+expect = ["UNKNOWN", "invalid duration unit 'x'"]
+
+# ---------------------------------------------------------------------------------------------
+# Timeout
+
+[[scenario]]
+id = "timeout"
+group = "Timeout"
+title = "A check that takes too long"
+explain = """
+`-t` (`--timeout`, default `30s`) limits the run time. A check that does not finish in time
+reports UNKNOWN instead of hanging the monitoring. Here `check_perfcounter` would need 10 seconds
+for its samples, but may take only 2.
+"""
+[[scenario.step]]
+check = "check_perfcounter --counter '\\Memory\\Available MBytes' --samples 10 --timeout 2s"
+exit = 3
+expect = ["UNKNOWN - check timed out after 2s"]
+
+[[scenario]]
+id = "timeout-invalid"
+group = "Timeout"
+title = "Invalid timeout"
+explain = "The timeout is a duration like `30s` or `2m`."
+[[scenario.step]]
+check = "check_file --path {dir} -t 30x"
+exit = 3
+expect = ["UNKNOWN - invalid --timeout: invalid duration unit 'x' in '30x'"]
+
+# ---------------------------------------------------------------------------------------------
+# Weekdays and time windows
+
+[[scenario]]
+id = "skip-today"
+group = "Weekdays and time windows"
+title = "Skip a weekday"
+explain = """
+`--skip-weekday` names days without checks; the check then reports OK without running. The
+scenario uses the current weekday; on any other day the check runs normally.
+"""
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --skip-weekday {weekday+1}"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+say = "With tomorrow's weekday the check runs today:"
+
+[[scenario]]
+id = "skip-range"
+group = "Weekdays and time windows"
+title = "A range of weekdays, also across the weekend"
+explain = "Ranges like `Sat-Sun` or `Fri-Mon` are possible and may wrap around the end of the week. Skipping all seven days is rejected."
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --skip-weekday {weekday}-{weekday}"
+exit = 0
+expect = ["OK - check suppressed"]
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --skip-weekday Mon-Sun"
+exit = 3
+expect = ["UNKNOWN - all weekdays are skipped; the check would never run"]
+
+[[scenario]]
+id = "only-between"
+group = "Weekdays and time windows"
+title = "Check only inside a time window"
+explain = """
+`--only-between` limits the check to local time windows; outside it reports OK. A window includes
+its start and excludes its end and may cross midnight. The scenario uses windows relative to the
+current time.
+"""
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --only-between {now-3h}-{now-1h}"
+exit = 0
+expect = ["OK - check suppressed outside of"]
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --only-between {now-1h}-{now+1h}"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+say = "Inside the window the check runs:"
+
+[[scenario]]
+id = "several-windows"
+group = "Weekdays and time windows"
+title = "Several time windows"
+explain = "Several windows are separated by commas; the check runs if the current time is in any of them."
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 0 --only-between {now-5h}-{now-4h},{now-1h}-{now+1h}"
+exit = 2
+expect = ["CRITICAL - 5 files match"]
+
+[[scenario]]
+id = "window-invalid"
+group = "Weekdays and time windows"
+title = "Invalid weekday or time"
+explain = "Weekdays are written `Mon` … `Sun`, times `HH:MM` from `00:00` to `24:00`."
+[[scenario.step]]
+check = "check_file --path {dir} --skip-weekday Mo"
+exit = 3
+expect = ["UNKNOWN - invalid weekday 'Mo': use Mon..Sun"]
+[[scenario.step]]
+check = "check_file --path {dir} --only-between 25:00-26:00"
+exit = 3
+expect = ["UNKNOWN - time window '25:00-26:00': invalid hour in '25:00'"]
+
+# ---------------------------------------------------------------------------------------------
+# Diagnostics
+
+[[scenario]]
+id = "verbose"
+group = "Help, version and diagnostics"
+title = "Diagnostics with -v"
+explain = """
+`-v` writes diagnostics to stderr (`-vv` for more), the normal output on stdout stays unchanged,
+so the check can be debugged on the command line without changing what Icinga sees.
+"""
+fixture = "five"
+[[scenario.step]]
+check = "check_file --path {dir} -c 9 -v"
+exit = 0
+expect = ["OK - 5 files match"]
+expect_stderr = ["[debug] timeout 30s"]
+
+[[scenario]]
+id = "version"
+group = "Help, version and diagnostics"
+title = "Version"
+explain = "`--version` (`-V`) prints the version."
+[[scenario.step]]
+check = "check_file --version"
+exit = 0
+expect = ["check_file 1.1.3"]
+
+[[scenario]]
+id = "help"
+group = "Help, version and diagnostics"
+title = "Help"
+explain = "`--help` (`-h`) lists all options with examples. (The full text is not shown here.)"
+[[scenario.step]]
+check = "check_file --help"
+exit = 0
+expect = ["Count files, check their age or size", "Usage: check_file"]
+show_output = false

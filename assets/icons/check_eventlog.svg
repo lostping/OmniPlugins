@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>check_eventlog – Liste mit Ausrufezeichen</title>
+  <!-- frame: lostping dark grey, border in the plugin accent colour -->
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="#2B2F36" stroke="#EF4444" stroke-width="14"/>
+  <!-- symbol (white) -->
+  <g fill="#FFFFFF"><circle cx="54" cy="62" r="9"/><circle cx="54" cy="100" r="9"/><circle cx="54" cy="138" r="9"/></g>
+  <g stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"><line x1="78" y1="62" x2="122" y2="62"/><line x1="78" y1="100" x2="122" y2="100"/><line x1="78" y1="138" x2="112" y2="138"/></g>
+  <line x1="152" y1="52" x2="152" y2="106" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="152" cy="134" r="10" fill="#FFFFFF"/>
+  <!-- lostping ping dot with two signal arcs, same place on every icon -->
+  <g fill="none" stroke="#0077DD" stroke-width="12" stroke-linecap="round">
+    <path d="M168 198 A30 30 0 0 1 198 168"/>
+    <path d="M148 198 A50 50 0 0 1 198 148"/>
+  </g>
+  <circle cx="198" cy="198" r="14" fill="#0077DD"/>
+</svg>

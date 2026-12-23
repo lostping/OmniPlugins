@@ -1,0 +1,282 @@
+{
+  "plugin": "check_window",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "process-open",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 window matches process 'legacy' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "process-closed",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 windows match process 'legacy' (session 5 (svc_monitor)) | 'windows'=0;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy -c 1: --list",
+          "exit": 0,
+          "stdout": "OK - 1 window matches process 'legacy' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=1;;1:;0\n* session 5 pid 11708 legacy.exe [WindowsForms10.Window.8.app.0.34f5582_r6_ad1] 'Legacy App v2.3 - Connected': Status: connected"
+        }
+      ]
+    },
+    {
+      "id": "title",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --title 'legacy app' -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 window matches title 'legacy app' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "title-and-process",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --title 'Legacy App v2.3 - Connected' -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 windows match title 'Legacy App v2.3 - Connected' and process 'legacy' (session 5 (svc_monitor)) | 'windows'=0;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "title-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --title '^Legacy App v\\d+\\.\\d+' --match regex -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 window matches title '^Legacy App v\\d+\\.\\d+' and process 'legacy' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "title-exact",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --title 'Legacy App' --match exact -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 windows match title 'Legacy App' (session 5 (svc_monitor)) | 'windows'=0;;1:;0"
+        },
+        {
+          "command": "check_window --title 'Legacy App v2.3 - Connected' --match exact -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 window matches title 'Legacy App v2.3 - Connected' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "exactly-one",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --title 'Legacy App v2.3' -c 1:1",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 windows match title 'Legacy App v2.3' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=2;;1:1;0"
+        }
+      ]
+    },
+    {
+      "id": "dialog-class",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --class '#32770' -c 0 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 window matches class '#32770' and process 'legacy' (session 5 (svc_monitor)): 'Legacy App' of legacy.exe | 'windows'=1;;0;0\n* session 5 pid 19328 legacy.exe [#32770] 'Legacy App': OK Fatal error 42 at 0x0040"
+        }
+      ]
+    },
+    {
+      "id": "dialog-none",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --class '#32770' -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 windows match class '#32770' and process 'legacy' (session 5 (svc_monitor)) | 'windows'=0;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "dialog-text",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --class '#32770' --text 'fatal error' -c 0",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 window matches text 'fatal error' and class '#32770' (session 5 (svc_monitor)): 'Legacy App' of legacy.exe | 'windows'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "dialog-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --text '(access violation|out of memory|fatal)' --match regex -c 0",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 window matches text '(access violation¦out of memory¦fatal)' and process 'legacy' (session 5 (svc_monitor)): 'Legacy App' of legacy.exe | 'windows'=1;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "dialog-count",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --class '#32770' -w 0 -c 1",
+          "exit": 1,
+          "stdout": "WARNING - 1 window matches class '#32770' and process 'legacy' (session 5 (svc_monitor)): 'Legacy App' of legacy.exe | 'windows'=1;0;1;0"
+        },
+        {
+          "command": "check_window --process legacy --class '#32770' -w 0 -c 1",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 windows match class '#32770' and process 'legacy' (session 5 (svc_monitor)): 'Legacy App' of legacy.exe | 'windows'=2;0;1;0"
+        }
+      ]
+    },
+    {
+      "id": "exclude",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --exclude Splash -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 windows match process 'legacy' (session 5 (svc_monitor)) | 'windows'=0;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "hidden",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --title 'Legacy Tray' -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 windows match title 'Legacy Tray' (session 5 (svc_monitor)) | 'windows'=0;;1:;0"
+        },
+        {
+          "command": "check_window --title 'Legacy Tray' --include-hidden -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 window matches title 'Legacy Tray' (session 5 (svc_monitor)): 'Legacy Tray' of legacy.exe | 'windows'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "case-sensitive",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --title LEGACY -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 window matches title 'LEGACY' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=1;;1:;0"
+        },
+        {
+          "command": "check_window --title LEGACY --case-sensitive -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 windows match title 'LEGACY' (session 5 (svc_monitor)) | 'windows'=0;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "session-own",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --session 5 -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 window matches process 'legacy' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "session-console",
+      "passed": true,
+      "recorded_with": "1.1.1",
+      "checks": [
+        {
+          "command": "check_window --process legacy --session console -c 1:",
+          "exit": 3,
+          "stdout": "UNKNOWN - no user is logged on, no windows to check"
+        }
+      ]
+    },
+    {
+      "id": "session-missing",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy --session 99 -c 1:",
+          "exit": 3,
+          "stdout": "UNKNOWN - session 99 has no logged-on user"
+        }
+      ]
+    },
+    {
+      "id": "find-filters",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy -c 0: --list -v",
+          "exit": 0,
+          "stdout": "OK - 2 windows match process 'legacy' (session 5 (svc_monitor)): 'Legacy App v2.3 - Connected' of legacy.exe | 'windows'=2;;0:;0",
+          "stderr": "[debug] timeout 30s"
+        }
+      ]
+    },
+    {
+      "id": "usage-thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy",
+          "exit": 3,
+          "stdout": "UNKNOWN - set -w and/or -c: '-c 1:' = window must be open, '-c 0' = window must not be open"
+        }
+      ]
+    },
+    {
+      "id": "usage-regex",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --title '(' --match regex -c 1:",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid regex '(': regex parse error:     (     ^ error: unclosed group"
+        }
+      ]
+    },
+    {
+      "id": "skip-weekday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_window --process legacy -c 1: --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        }
+      ]
+    }
+  ]
+}

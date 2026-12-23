@@ -1,0 +1,564 @@
+plugin = "check_eventlog"
+title = "check_eventlog scenarios"
+intro = """
+`check_eventlog` counts matching events in a Windows event log within a time window, for
+example errors of one application in the last 15 minutes. See
+[check_eventlog](../check_eventlog.md) for the full option reference.
+
+The scenarios write their own events with the source `MyApp` (or `Backup`, `Heartbeat`) into the
+Application log, so the results do not depend on other events of the machine. Message texts of
+Windows components appear in the language of the system (German on the test machine).
+"""
+platforms = ["windows"]
+
+# ---------------------------------------------------------------------------------------------
+# Errors of an application
+
+[[scenario]]
+id = "error-critical"
+group = "Errors of an application"
+title = "Any error is critical"
+explain = """
+Without `-w`/`-c` every matching event is CRITICAL. The status line shows the newest matching
+event, so the alert already says what happened.
+"""
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Database connection lost'"
+say = "`MyApp` logs an error event with ID 1000: *Database connection lost*."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level error"
+exit = 2
+expect = ["CRITICAL - 1 matching event (Application, source MyApp{uniq}, level error, last 15m), newest:", "MyApp{uniq} 1000 (error): Database connection lost"]
+
+[[scenario]]
+id = "no-events"
+group = "Errors of an application"
+title = "No error, everything is fine"
+explain = "If no event matches in the time window, the check is OK."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level error"
+exit = 0
+expect = ["OK - 0 matching events"]
+
+[[scenario]]
+id = "thresholds"
+group = "Errors of an application"
+title = "Warn from the first error, critical from many"
+explain = "`-w 0 -c 9`: one to nine errors are a WARNING, ten or more CRITICAL. `--list` shows the newest events (at most 20)."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1001 -Message 'Request timed out' -Count 3"
+say = "`MyApp` logs three errors *Request timed out* (ID 1001)."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level error -w 0 -c 9 --list"
+exit = 1
+expect = ["WARNING - 3 matching events", "'events'=3;0;9;0", "MyApp{uniq} 1001 (error): Request timed out\n"]
+
+[[scenario]]
+id = "critical-and-error"
+group = "Errors of an application"
+title = "Critical and error events together"
+explain = """
+`--level critical,error` counts both levels. Most applications only write errors, Windows itself
+also writes critical events (e.g. Kernel-Power 41).
+"""
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Service crashed'"
+say = "`MyApp` logs an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level critical,error"
+exit = 2
+expect = ["CRITICAL - 1 matching event", "level critical/error"]
+
+[[scenario]]
+id = "level-warning"
+group = "Errors of an application"
+title = "Only warnings"
+explain = "`--level warning` only counts warnings; the error event of the same source is ignored."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level warning -Id 2000 -Message 'Disk almost full'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Service crashed'"
+say = "`MyApp` logs a warning (ID 2000) and an error (ID 1000)."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level warning -w 0 -c 5"
+exit = 1
+expect = ["WARNING - 1 matching event", "2000 (warning): Disk almost full"]
+
+[[scenario]]
+id = "all-levels"
+group = "Errors of an application"
+title = "All levels of a source"
+explain = "Without `--level` every event counts, also information events."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level information -Id 3000 -Message 'Started'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level warning -Id 2000 -Message 'Slow'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Failed'"
+say = "`MyApp` logs one information, one warning and one error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} -w 5 -c 10"
+exit = 0
+expect = ["OK - 3 matching events"]
+
+[[scenario]]
+id = "since"
+group = "Errors of an application"
+title = "Only the last minutes count"
+explain = """
+`--since` sets the time window (default `15m`). Older events no longer count, so the check turns
+OK by itself once the error is old enough. Here the window is only 3 seconds.
+"""
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Service crashed'"
+say = "`MyApp` logs an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --since 3s"
+exit = 2
+expect = ["CRITICAL - 1 matching event", "last 3s"]
+[[scenario.step]]
+sleep = "4s"
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --since 3s"
+exit = 0
+expect = ["OK - 0 matching events"]
+
+[[scenario]]
+id = "since-minutes"
+group = "Errors of an application"
+title = "A plain number means minutes"
+explain = "`--since 60` is the same as `--since 60m`, i.e. one hour."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Service crashed'"
+say = "`MyApp` logs an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --since 60"
+exit = 2
+expect = ["CRITICAL - 1 matching event", "last 1h"]
+
+# ---------------------------------------------------------------------------------------------
+# Sources
+
+[[scenario]]
+id = "source-case"
+group = "Choosing the source"
+title = "Upper and lower case of the source"
+explain = "The source name is compared exactly, but without regard to case: `myapp` finds `MyApp`."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Failed'"
+say = "`MyApp` logs an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source myapp{uniq}"
+exit = 2
+expect = ["CRITICAL - 1 matching event"]
+
+[[scenario]]
+id = "source-several"
+group = "Choosing the source"
+title = "Several sources"
+explain = "Repeat `--source` for several sources; an event of any of them counts."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Failed'; & '{helpers}\\write-event.ps1' -Source 'MyWorker{uniq}' -Level error -Id 1000 -Message 'Worker failed'"
+say = "`MyApp` and `MyWorker` each log an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --source MyWorker{uniq} --list"
+exit = 2
+expect = ["CRITICAL - 2 matching events", "MyApp{uniq} 1000", "MyWorker{uniq} 1000"]
+
+[[scenario]]
+id = "source-glob"
+group = "Choosing the source"
+title = "Sources by wildcard"
+explain = """
+`--source-match glob` allows `*` and `?`, e.g. for named instances like `MSSQL$SALES`. Here
+`My*` finds `MyApp` and `MyWorker`.
+"""
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Failed'; & '{helpers}\\write-event.ps1' -Source 'MyWorker{uniq}' -Level error -Id 1000 -Message 'Worker failed'"
+say = "`MyApp` and `MyWorker` each log an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source 'My*{uniq}' --source-match glob"
+exit = 2
+expect = ["CRITICAL - 2 matching events"]
+
+[[scenario]]
+id = "source-substring"
+group = "Choosing the source"
+title = "Sources by part of the name"
+explain = "`--source-match substring` finds every source whose name contains the text."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyWorker{uniq}' -Level error -Id 1000 -Message 'Worker failed'"
+say = "`MyWorker` logs an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source 'Worker{uniq}' --source-match substring"
+exit = 2
+expect = ["CRITICAL - 1 matching event", "MyWorker{uniq}"]
+
+[[scenario]]
+id = "source-regex"
+group = "Choosing the source"
+title = "Sources by regular expression"
+explain = "`--source-match regex` treats `--source` as a regular expression."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Failed'; & '{helpers}\\write-event.ps1' -Source 'MyWorker{uniq}' -Level error -Id 1000 -Message 'Worker failed'"
+say = "`MyApp` and `MyWorker` each log an error event."
+[[scenario.step]]
+check = "check_eventlog --log Application --source '^My(App|Worker){uniq}$' --source-match regex"
+exit = 2
+expect = ["CRITICAL - 2 matching events"]
+
+# ---------------------------------------------------------------------------------------------
+# Event IDs
+
+[[scenario]]
+id = "id-single"
+group = "Event IDs"
+title = "One specific event ID"
+explain = "`--id 1205` only counts events with this ID (in SQL Server: a deadlock)."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1205 -Message 'Transaction was deadlocked'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Other error'"
+say = "`MyApp` logs an error with ID 1205 and one with ID 1000."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --id 1205"
+exit = 2
+expect = ["CRITICAL - 1 matching event", "id 1205", "1205 (error): Transaction was deadlocked"]
+
+[[scenario]]
+id = "id-list-range"
+group = "Event IDs"
+title = "Several IDs and ranges"
+explain = "`--id 1000-1002,1205` counts the IDs 1000, 1001, 1002 and 1205. ID 1500 is not included."
+[[scenario.step]]
+run = "foreach ($id in 1000, 1002, 1205, 1500) { & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id $id -Message \"Error $id\" }"
+say = "`MyApp` logs errors with the IDs 1000, 1002, 1205 and 1500."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --id 1000-1002,1205 --list"
+exit = 2
+expect = ["CRITICAL - 3 matching events", "1000 (error)", "1002 (error)", "1205 (error)"]
+expect_not = ["1500 (error)"]
+
+[[scenario]]
+id = "id-repeat"
+group = "Event IDs"
+title = "Repeating --id"
+explain = "`--id` can also be repeated instead of a comma list."
+[[scenario.step]]
+run = "foreach ($id in 6008, 41, 7) { & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id $id -Message \"Error $id\" }"
+say = "`MyApp` logs errors with the IDs 6008, 41 and 7."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --id 6008 --id 41"
+exit = 2
+expect = ["CRITICAL - 2 matching events"]
+
+# ---------------------------------------------------------------------------------------------
+# Text search
+
+[[scenario]]
+id = "text"
+group = "Searching the message text"
+title = "A text in the message"
+explain = "`--text` searches the message of the event, without regard to case."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Transaction (Process ID 61) was DEADLOCKED on lock resources'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Login failed'"
+say = "`MyApp` logs a deadlock error and a login error."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --text deadlocked"
+exit = 2
+expect = ["CRITICAL - 1 matching event", "DEADLOCKED"]
+
+[[scenario]]
+id = "text-several"
+group = "Searching the message text"
+title = "Several texts"
+explain = "Repeat `--text`: an event matches if its message contains any of the texts."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level warning -Id 2000 -Message 'The disk is full'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level warning -Id 2001 -Message 'Volume D: is low on disk space'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level warning -Id 2002 -Message 'Backup slow'"
+say = "`MyApp` logs three warnings: *The disk is full*, *Volume D: is low on disk space*, *Backup slow*."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --text 'disk is full' --text 'low on disk space'"
+exit = 2
+expect = ["CRITICAL - 2 matching events"]
+
+[[scenario]]
+id = "text-regex"
+group = "Searching the message text"
+title = "Regular expression"
+explain = "With `--regex`, `timeout after \\d+ ms` finds a timeout with any number."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level warning -Id 2000 -Message 'timeout after 5000 ms' -Count 3; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level warning -Id 2000 -Message 'timeout after a while'"
+say = "`MyApp` logs three warnings *timeout after 5000 ms* and one *timeout after a while*."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --regex --text 'timeout after \\d+ ms' -w 2 -c 10"
+exit = 1
+expect = ["WARNING - 3 matching events"]
+
+[[scenario]]
+id = "text-case"
+group = "Searching the message text"
+title = "Exact case"
+explain = "`--match-case` finds `FATAL` but not `fatal`."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'FATAL: out of memory'; & '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'non-fatal retry'"
+say = "`MyApp` logs *FATAL: out of memory* and *non-fatal retry*."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --text FATAL"
+exit = 2
+expect = ["CRITICAL - 2 matching events"]
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --text FATAL --match-case"
+exit = 2
+expect = ["CRITICAL - 1 matching event", "FATAL: out of memory"]
+
+[[scenario]]
+id = "text-invalid-regex"
+group = "Searching the message text"
+title = "Invalid regular expression"
+explain = "An invalid expression is a configuration error: UNKNOWN."
+[[scenario.step]]
+check = "check_eventlog --log Application --regex --text '(unclosed'"
+exit = 3
+expect = ["UNKNOWN"]
+
+# ---------------------------------------------------------------------------------------------
+# Alive checks
+
+[[scenario]]
+id = "alive-missing"
+group = "Something must be logged"
+title = "A success message must be logged"
+explain = """
+`-c 1:` requires at least one matching event. The backup software must report success within
+26 hours; as long as there is no such event, the check is CRITICAL.
+"""
+[[scenario.step]]
+check = "check_eventlog --log Application --source Backup{uniq} --text Success --since 26h -c 1:"
+exit = 2
+expect = ["CRITICAL - 0 matching events"]
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'Backup{uniq}' -Level information -Id 190 -Message 'Job Nightly finished with Success'"
+say = "The backup finishes and logs *Job Nightly finished with Success*:"
+[[scenario.step]]
+check = "check_eventlog --log Application --source Backup{uniq} --text Success --since 26h -c 1:"
+exit = 0
+expect = ["OK - 1 matching event", "finished with Success"]
+
+[[scenario]]
+id = "alive-heartbeat"
+group = "Something must be logged"
+title = "A heartbeat at regular intervals"
+explain = """
+A program logs a heartbeat every 5 minutes, so there should be three in 15 minutes. `-c 2:`
+requires at least two: one missed heartbeat is tolerated, two missed ones are CRITICAL.
+"""
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'Heartbeat{uniq}' -Level information -Id 1 -Message 'alive'"
+say = "`Heartbeat` logs one heartbeat:"
+[[scenario.step]]
+check = "check_eventlog --log Application --source Heartbeat{uniq} --level information --since 15m -c 2:"
+exit = 2
+expect = ["CRITICAL - 1 matching event"]
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'Heartbeat{uniq}' -Level information -Id 1 -Message 'alive'"
+say = "The next heartbeat arrives:"
+[[scenario.step]]
+check = "check_eventlog --log Application --source Heartbeat{uniq} --level information --since 15m -c 2:"
+exit = 0
+expect = ["OK - 2 matching events"]
+
+# ---------------------------------------------------------------------------------------------
+# Channels
+
+[[scenario]]
+id = "channel"
+group = "Newer event channels"
+title = "A channel of the newer event log"
+explain = """
+Besides the classic logs, the newer channels like `Microsoft-Windows-PowerShell/Operational`
+work too. Every start of PowerShell logs event 40961 there; the scenario starts PowerShell once.
+"""
+[[scenario.step]]
+run = "Start-Sleep -Milliseconds 100"
+say = "PowerShell is started (it logs event 40961 *PowerShell console is starting up*)."
+[[scenario.step]]
+check = "check_eventlog --log Microsoft-Windows-PowerShell/Operational --id 40961 --since 1m -c 1:"
+exit = 0
+expect = ["OK - ", "Microsoft-Windows-PowerShell 40961 (information)"]
+
+[[scenario]]
+id = "unknown-log"
+group = "Newer event channels"
+title = "A log that does not exist"
+explain = "A misspelled log name is UNKNOWN, not OK: otherwise a typo would hide every error."
+[[scenario.step]]
+check = "check_eventlog --log Aplication --level error"
+exit = 3
+expect = ["UNKNOWN - event log 'Aplication' not found"]
+
+[[scenario]]
+id = "security-denied"
+group = "Newer event channels"
+title = "Security log without administrator rights"
+explain = """
+The Security log can only be read by administrators or LocalSystem (the Icinga agent runs as
+LocalSystem). Run by a normal user, the check reports UNKNOWN.
+"""
+[[scenario.step]]
+check = "check_eventlog --log Security --level audit-failure --id 4625"
+exit = 3
+expect = ["UNKNOWN - access to event log 'Security' denied"]
+
+[[scenario]]
+id = "security-logons"
+group = "Newer event channels"
+title = "Failed logons"
+explain = """
+Failed logons are event 4625 with the level "audit failure" in the Security log.
+`-w 5 -c 20`: more than 5 failed logons in 15 minutes are a WARNING, more than 20 CRITICAL
+(a brute-force attempt).
+"""
+manual = "reading the Security log needs administrator rights, and failed logons cannot be produced safely in an automated test."
+[[scenario.step]]
+check = "check_eventlog --log Security --level audit-failure --id 4625 -w 5 -c 20"
+exit = 1
+
+# ---------------------------------------------------------------------------------------------
+# Incremental
+
+[[scenario]]
+id = "incremental"
+group = "Only new events (incremental)"
+title = "Report each new error once"
+explain = """
+With `--incremental` the check remembers the newest event it has seen and counts only events
+logged since the last run. The first run reads the `--since` window.
+"""
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'First crash'"
+say = "`MyApp` logs an error *First crash*."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level error --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching event", "First crash"]
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level error --incremental --state-file {state}"
+exit = 0
+expect = ["OK - 0 new matching events"]
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Second crash'"
+say = "`MyApp` logs another error *Second crash*:"
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --level error --incremental --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 new matching event", "Second crash"]
+
+[[scenario]]
+id = "incremental-hold"
+group = "Only new events (incremental)"
+title = "Keep the alert for a while"
+explain = "`--hold 10s` keeps counting events of earlier runs for 10 seconds (in practice e.g. `1h`)."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Crash'"
+say = "`MyApp` logs an error."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --incremental --hold 10s --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 matching event in the last 10s (1 new)"]
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --incremental --hold 10s --state-file {state}"
+exit = 2
+expect = ["CRITICAL - 1 matching event in the last 10s (0 new)"]
+say = "Run again right away: nothing new, but the event is still held:"
+[[scenario.step]]
+sleep = "11s"
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --incremental --hold 10s --state-file {state}"
+exit = 0
+expect = ["OK - 0 matching events in the last 10s (0 new)"]
+
+[[scenario]]
+id = "incremental-thresholds"
+group = "Only new events (incremental)"
+title = "Thresholds for the new events"
+explain = "The thresholds apply to the new events: `-w 1 -c 4` warns from two new errors since the last run."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --incremental --state-file {state} -w 1 -c 4"
+exit = 0
+expect = ["OK - 0 new matching events"]
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Crash' -Count 2"
+say = "`MyApp` logs two errors:"
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --incremental --state-file {state} -w 1 -c 4"
+exit = 1
+expect = ["WARNING - 2 new matching events", "'new'=2"]
+
+[[scenario]]
+id = "incremental-cleared"
+group = "Only new events (incremental)"
+title = "The log was cleared"
+explain = """
+When a log is cleared, the record numbers start again from 1. The check notices that its
+bookmark is higher than the newest record and reads the `--since` window again, so no event is
+missed.
+"""
+manual = "clearing an event log needs administrator rights."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp --incremental"
+exit = 0
+
+# ---------------------------------------------------------------------------------------------
+# Wrong options and time restrictions
+
+[[scenario]]
+id = "usage-level"
+group = "Wrong options"
+title = "Unknown level"
+explain = "Valid levels are `critical`, `error`, `warning`, `information`, `verbose`, `audit-failure` and `audit-success`."
+[[scenario.step]]
+check = "check_eventlog --log Application --level fatal"
+exit = 3
+expect = ["UNKNOWN - invalid arguments: invalid value 'fatal' for '--level <LEVELS>'"]
+
+[[scenario]]
+id = "usage-id"
+group = "Wrong options"
+title = "Invalid ID range"
+explain = "In `5-2` the start is larger than the end."
+[[scenario.step]]
+check = "check_eventlog --log Application --id 5-2"
+exit = 3
+expect = ["UNKNOWN - invalid arguments", "invalid ID range '5-2'"]
+
+[[scenario]]
+id = "usage-no-log"
+group = "Wrong options"
+title = "--log is missing"
+explain = "The log must always be named."
+[[scenario.step]]
+check = "check_eventlog --level error"
+exit = 3
+expect = ["UNKNOWN - invalid arguments"]
+
+[[scenario]]
+id = "skip-weekday"
+group = "Checking only at certain times"
+title = "Not during the patch day"
+explain = "During the patch window errors are expected. `--skip-weekday` suppresses the check on that day (the scenario uses today)."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Restart for updates'"
+say = "`MyApp` logs an error."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --skip-weekday {weekday}"
+exit = 0
+expect = ["OK - check suppressed"]
+
+[[scenario]]
+id = "only-between"
+group = "Checking only at certain times"
+title = "Only during office hours"
+explain = "Outside the time window the check reports OK without reading the log."
+[[scenario.step]]
+run = "& '{helpers}\\write-event.ps1' -Source 'MyApp{uniq}' -Level error -Id 1000 -Message 'Failed'"
+say = "`MyApp` logs an error."
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --only-between {now-3h}-{now-1h}"
+exit = 0
+expect = ["OK - check suppressed outside of"]
+[[scenario.step]]
+check = "check_eventlog --log Application --source MyApp{uniq} --only-between {now-1h}-{now+1h}"
+exit = 2
+expect = ["CRITICAL - 1 matching event"]

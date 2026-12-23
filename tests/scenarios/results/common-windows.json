@@ -1,0 +1,320 @@
+{
+  "plugin": "common",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "range-at-most",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 4",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;4;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 5",
+          "exit": 0,
+          "stdout": "OK - 5 files match '*' in C:\\omni\\data | 'count'=5;;5;0"
+        }
+      ]
+    },
+    {
+      "id": "range-at-least",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 6:",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;6:;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 5:",
+          "exit": 0,
+          "stdout": "OK - 5 files match '*' in C:\\omni\\data | 'count'=5;;5:;0"
+        }
+      ]
+    },
+    {
+      "id": "range-between",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 2:4",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;2:4;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 5:9",
+          "exit": 0,
+          "stdout": "OK - 5 files match '*' in C:\\omni\\data | 'count'=5;;5:9;0"
+        }
+      ]
+    },
+    {
+      "id": "range-inside",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c @3:7",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;@3:7;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c @6:9",
+          "exit": 0,
+          "stdout": "OK - 5 files match '*' in C:\\omni\\data | 'count'=5;;@6:9;0"
+        }
+      ]
+    },
+    {
+      "id": "range-no-lower",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c '~:4'",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;~:4;0"
+        }
+      ]
+    },
+    {
+      "id": "range-zero",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 files match '*' in C:\\omni\\data | 'count'=0;;0;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 files match '*' in C:\\omni\\data | 'count'=0;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "critical-wins",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w 2 -c 4",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;2;4;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -w 2 -c 9",
+          "exit": 1,
+          "stdout": "WARNING - 5 files match '*' in C:\\omni\\data | 'count'=5;2;9;0"
+        }
+      ]
+    },
+    {
+      "id": "warn-minimum",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w 8: -c 3:",
+          "exit": 1,
+          "stdout": "WARNING - 5 files match '*' in C:\\omni\\data | 'count'=5;8:;3:;0"
+        }
+      ]
+    },
+    {
+      "id": "range-invalid",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 9:2",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid threshold range '9:2': start is greater than end"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c ten",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid threshold range 'ten': end 'ten': invalid float literal"
+        }
+      ]
+    },
+    {
+      "id": "durations",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 1h30m",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in C:\\omni\\data | 'count'=1;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 1.5h",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in C:\\omni\\data | 'count'=1;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 90m",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in C:\\omni\\data | 'count'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "sizes",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode dirsize -w 0.25KiB -c 1kb",
+          "exit": 1,
+          "stdout": "WARNING - total size 500 B of 5 files matching '*' in C:\\omni\\data | 'size'=500B;256;1000;0 'count'=5;;;0"
+        }
+      ]
+    },
+    {
+      "id": "size-ambiguous",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode dirsize -c 10G",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid threshold range '10G': end '10G': invalid size unit 'G' in '10G' (ambiguous: use GB for 1000-based or GiB for 1024-based)"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 5x",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid --older-than: invalid duration unit 'x' in '5x' (use ms, s, m, h, d, w)"
+        }
+      ]
+    },
+    {
+      "id": "timeout",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_perfcounter --counter '\\Memory\\Available MBytes' --samples 10 --timeout 2s",
+          "exit": 3,
+          "stdout": "UNKNOWN - check timed out after 2s"
+        }
+      ]
+    },
+    {
+      "id": "timeout-invalid",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -t 30x",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid --timeout: invalid duration unit 'x' in '30x' (use ms, s, m, h, d, w)"
+        }
+      ]
+    },
+    {
+      "id": "skip-today",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --skip-weekday Thu",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "skip-range",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --skip-weekday Wed-Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --skip-weekday Mon-Sun",
+          "exit": 3,
+          "stdout": "UNKNOWN - all weekdays are skipped; the check would never run"
+        }
+      ]
+    },
+    {
+      "id": "only-between",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --only-between 20:00-22:00",
+          "exit": 0,
+          "stdout": "OK - check suppressed outside of 20:00-22:00"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --only-between 22:00-00:00",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "several-windows",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --only-between 18:00-19:00,22:00-00:00",
+          "exit": 2,
+          "stdout": "CRITICAL - 5 files match '*' in C:\\omni\\data | 'count'=5;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "window-invalid",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --skip-weekday Mo",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid weekday 'Mo': use Mon..Sun"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --only-between 25:00-26:00",
+          "exit": 3,
+          "stdout": "UNKNOWN - time window '25:00-26:00': invalid hour in '25:00'"
+        }
+      ]
+    },
+    {
+      "id": "verbose",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 9 -v",
+          "exit": 0,
+          "stdout": "OK - 5 files match '*' in C:\\omni\\data | 'count'=5;;9;0",
+          "stderr": "[debug] timeout 30s\n[debug] path 'C:\\omni\\data', name '*'"
+        }
+      ]
+    },
+    {
+      "id": "version",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --version",
+          "exit": 0,
+          "stdout": "check_file 1.1.3"
+        }
+      ]
+    },
+    {
+      "id": "help",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --help",
+          "exit": 0,
+          "stdout": "Count files, check their age or size, or the total size of a directory"
+        }
+      ]
+    }
+  ]
+}

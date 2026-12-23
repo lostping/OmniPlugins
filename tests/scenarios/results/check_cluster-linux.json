@@ -1,0 +1,249 @@
+{
+  "plugin": "check_cluster",
+  "platform": "linux",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "failover-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service mssql --host sql1,sql2",
+          "exit": 0,
+          "stdout": "OK - 2 of 2 'mssql' services OK | 'ok'=2;;1:;0;2 'warning'=0;;;0;2 'critical'=0;;;0;2 'unknown'=0;;;0;2\n[OK] sql1!mssql: OK\n[OK] sql2!mssql: OK"
+        }
+      ]
+    },
+    {
+      "id": "failover-one-down",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service mssql --host sql1,sql2",
+          "exit": 0,
+          "stdout": "OK - 1 of 2 'mssql' services OK (1 critical) | 'ok'=1;;1:;0;2 'warning'=0;;;0;2 'critical'=1;;;0;2 'unknown'=0;;;0;2\n[OK] sql1!mssql: OK\n[CRITICAL] sql2!mssql: service MSSQLSERVER is stopped"
+        }
+      ]
+    },
+    {
+      "id": "failover-all-down",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service mssql --host sql1,sql2",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 of 2 'mssql' services OK (2 critical) | 'ok'=0;;1:;0;2 'warning'=0;;;0;2 'critical'=2;;;0;2 'unknown'=0;;;0;2\n[CRITICAL] sql1!mssql: service MSSQLSERVER is stopped\n[CRITICAL] sql2!mssql: service MSSQLSERVER is stopped"
+        }
+      ]
+    },
+    {
+      "id": "farm-warning",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,web2,web3 -w 3: -c 2:",
+          "exit": 1,
+          "stdout": "WARNING - 2 of 3 'apache2' services OK (1 critical) | 'ok'=2;3:;2:;0;3 'warning'=0;;;0;3 'critical'=1;;;0;3 'unknown'=0;;;0;3\n[OK] web1!apache2: OK\n[CRITICAL] web2!apache2: connection refused\n[OK] web3!apache2: OK"
+        }
+      ]
+    },
+    {
+      "id": "farm-critical",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,web2,web3 -w 3: -c 2:",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 3 'apache2' services OK (2 critical) | 'ok'=1;3:;2:;0;3 'warning'=0;;;0;3 'critical'=2;;;0;3 'unknown'=0;;;0;3\n[OK] web1!apache2: OK\n[CRITICAL] web2!apache2: connection refused\n[CRITICAL] web3!apache2: timeout after 10 s"
+        }
+      ]
+    },
+    {
+      "id": "farm-warning-state",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,web2,web3 -w 3: -c 2:",
+          "exit": 1,
+          "stdout": "WARNING - 2 of 3 'apache2' services OK (1 warning) | 'ok'=2;3:;2:;0;3 'warning'=1;;;0;3 'critical'=0;;;0;3 'unknown'=0;;;0;3\n[OK] web1!apache2: OK\n[OK] web2!apache2: OK\n[WARNING] web3!apache2: response time 4.2 s"
+        }
+      ]
+    },
+    {
+      "id": "hosts-repeated",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 -H web1 -H web2 -H web3 -w 3: -c 2:",
+          "exit": 0,
+          "stdout": "OK - 3 of 3 'apache2' services OK | 'ok'=3;3:;2:;0;3 'warning'=0;;;0;3 'critical'=0;;;0;3 'unknown'=0;;;0;3\n[OK] web1!apache2: OK\n[OK] web2!apache2: OK\n[OK] web3!apache2: OK"
+        }
+      ]
+    },
+    {
+      "id": "hostgroup",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --hostgroup webservers -c 2:",
+          "exit": 0,
+          "stdout": "OK - 2 of 3 'apache2' services OK (1 critical) | 'ok'=2;;2:;0;3 'warning'=0;;;0;3 'critical'=1;;;0;3 'unknown'=0;;;0;3\n[CRITICAL] web1!apache2: connection refused\n[OK] web2!apache2: OK\n[OK] web3!apache2: OK"
+        }
+      ]
+    },
+    {
+      "id": "exactly-one-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service scheduler-active --host app1,app2 -c 1:1",
+          "exit": 0,
+          "stdout": "OK - 1 of 2 'scheduler-active' services OK (1 critical) | 'ok'=1;;1:1;0;2 'warning'=0;;;0;2 'critical'=1;;;0;2 'unknown'=0;;;0;2\n[OK] app1!scheduler-active: OK\n[CRITICAL] app2!scheduler-active: scheduler is passive"
+        }
+      ]
+    },
+    {
+      "id": "exactly-one-both",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service scheduler-active --host app1,app2 -c 1:1",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 of 2 'scheduler-active' services OK | 'ok'=2;;1:1;0;2 'warning'=0;;;0;2 'critical'=0;;;0;2 'unknown'=0;;;0;2\n[OK] app1!scheduler-active: OK\n[OK] app2!scheduler-active: OK"
+        }
+      ]
+    },
+    {
+      "id": "downtime",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --hostgroup webservers -w 3: -c 2:",
+          "exit": 1,
+          "stdout": "WARNING - 2 of 3 'apache2' services OK (1 critical) | 'ok'=2;3:;2:;0;3 'warning'=0;;;0;3 'critical'=1;;;0;3 'unknown'=0;;;0;3\n[OK] web1!apache2: OK\n[CRITICAL] web2!apache2 (in downtime): connection refused\n[OK] web3!apache2: OK"
+        }
+      ]
+    },
+    {
+      "id": "acknowledged",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --hostgroup webservers -w 3: -c 2:",
+          "exit": 1,
+          "stdout": "WARNING - 2 of 3 'apache2' services OK (1 critical) | 'ok'=2;3:;2:;0;3 'warning'=0;;;0;3 'critical'=1;;;0;3 'unknown'=0;;;0;3\n[OK] web1!apache2: OK\n[OK] web2!apache2: OK\n[CRITICAL] web3!apache2 (acknowledged): connection refused"
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service reporting --host app1,app2",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 of 2 'reporting' services OK (2 unknown) | 'ok'=0;;1:;0;2 'warning'=0;;;0;2 'critical'=0;;;0;2 'unknown'=2;;;0;2\n[UNKNOWN] app1!reporting (pending):\n[UNKNOWN] app2!reporting (pending):"
+        }
+      ]
+    },
+    {
+      "id": "not-found-host",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1,sql1 -c 2:",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 of 2 'apache2' services OK (1 not found) | 'ok'=1;;2:;0;2 'warning'=0;;;0;2 'critical'=0;;;0;2 'unknown'=0;;;0;2\n[OK] web1!apache2: OK\n[MISSING] sql1!apache2: service not found"
+        }
+      ]
+    },
+    {
+      "id": "not-found-all",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache --host web1,web2",
+          "exit": 3,
+          "stdout": "UNKNOWN - no service 'apache' found on web1, web2"
+        }
+      ]
+    },
+    {
+      "id": "env",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --ca /var/lib/icinga2/certs/ca.crt --service apache2 --hostgroup webservers",
+          "exit": 0,
+          "stdout": "OK - 3 of 3 'apache2' services OK | 'ok'=3;;1:;0;3 'warning'=0;;;0;3 'critical'=0;;;0;3 'unknown'=0;;;0;3\n[OK] web1!apache2: OK\n[OK] web2!apache2: OK\n[OK] web3!apache2: OK"
+        }
+      ]
+    },
+    {
+      "id": "wrong-password",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1",
+          "exit": 3,
+          "stdout": "UNKNOWN - Icinga API: authentication failed for user 'cluster-check'"
+        }
+      ]
+    },
+    {
+      "id": "wrong-name",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://localhost:5665 --ca /var/lib/icinga2/certs/ca.crt --api-user cluster-check --service apache2 --host web1",
+          "exit": 3,
+          "stdout": "UNKNOWN - Icinga API request to https://localhost:5665/v1/objects/services failed: io: invalid peer certificate: certificate not valid for name \"localhost\"; certificate is only valid for DnsName(\"icinga.example.com\")"
+        }
+      ]
+    },
+    {
+      "id": "unknown-ca",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --api-user cluster-check --service apache2 --host web1",
+          "exit": 3,
+          "stdout": "UNKNOWN - Icinga API request to https://icinga.example.com:5665/v1/objects/services failed: io: invalid peer certificate: UnknownIssuer"
+        }
+      ]
+    },
+    {
+      "id": "insecure",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://localhost:5665 --insecure --api-user cluster-check --service apache2 --host web1,web2",
+          "exit": 0,
+          "stdout": "OK - 2 of 2 'apache2' services OK | 'ok'=2;;1:;0;2 'warning'=0;;;0;2 'critical'=0;;;0;2 'unknown'=0;;;0;2\n[OK] web1!apache2: OK\n[OK] web2!apache2: OK"
+        }
+      ]
+    },
+    {
+      "id": "unreachable",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://localhost:5999 --insecure --api-user cluster-check --service apache2 --host web1",
+          "exit": 3,
+          "stdout": "UNKNOWN - Icinga API request to https://localhost:5999/v1/objects/services failed: io: Connection refused (os error 111)"
+        }
+      ]
+    },
+    {
+      "id": "usage-members",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_cluster --api-url https://icinga.example.com:5665 --api-user cluster-check --service apache2",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: the following required arguments were not provided:\nuse --help for usage"
+        }
+      ]
+    }
+  ]
+}

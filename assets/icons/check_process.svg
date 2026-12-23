@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>check_process – Zahnrad</title>
+  <!-- frame: lostping dark grey, border in the plugin accent colour -->
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="#2B2F36" stroke="#22C55E" stroke-width="14"/>
+  <!-- symbol (white) -->
+    <g fill="#FFFFFF">
+      <rect x="89" y="38" width="22" height="26" rx="4"/>
+      <rect x="89" y="38" width="22" height="26" rx="4" transform="rotate(45 100 100)"/>
+      <rect x="89" y="38" width="22" height="26" rx="4" transform="rotate(90 100 100)"/>
+      <rect x="89" y="38" width="22" height="26" rx="4" transform="rotate(135 100 100)"/>
+      <rect x="89" y="38" width="22" height="26" rx="4" transform="rotate(180 100 100)"/>
+      <rect x="89" y="38" width="22" height="26" rx="4" transform="rotate(225 100 100)"/>
+      <rect x="89" y="38" width="22" height="26" rx="4" transform="rotate(270 100 100)"/>
+      <rect x="89" y="38" width="22" height="26" rx="4" transform="rotate(315 100 100)"/>
+      <circle cx="100" cy="100" r="44"/>
+    </g>
+  <circle cx="100" cy="100" r="17" fill="#2B2F36"/>
+  <!-- lostping ping dot with two signal arcs, same place on every icon -->
+  <g fill="none" stroke="#0077DD" stroke-width="12" stroke-linecap="round">
+    <path d="M168 198 A30 30 0 0 1 198 168"/>
+    <path d="M148 198 A50 50 0 0 1 198 148"/>
+  </g>
+  <circle cx="198" cy="198" r="14" fill="#0077DD"/>
+</svg>

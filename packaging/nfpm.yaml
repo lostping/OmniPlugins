@@ -1,0 +1,93 @@
+# Debian and RPM package of the cross-platform OmniPlugins, built with nfpm.
+# Use packaging/build-linux.sh; it builds the static binaries into target-alpine/ first.
+name: monitoring-plugins-omni
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+release: 1
+section: net
+priority: optional
+maintainer: lostping.de <packages@lostping.de>
+vendor: lostping.de
+homepage: https://lostping.de
+license: GPL-3.0-or-later
+description: |-
+  Monitoring plugins for Icinga 2 and Nagios by lostping.de
+  Static binaries of check_file, check_filecontent, check_disk, check_process,
+  check_cluster, check_service and check_journal in
+  /usr/lib/lostping/omniplugins, with Icinga 2 CheckCommand definitions in
+  /usr/share/monitoring-plugins-omni/icinga2.
+
+contents:
+  - src: ./target-alpine/release/check_file
+    dst: /usr/lib/lostping/omniplugins/check_file
+    file_info: { mode: 0755 }
+  - src: ./target-alpine/release/check_filecontent
+    dst: /usr/lib/lostping/omniplugins/check_filecontent
+    file_info: { mode: 0755 }
+  - src: ./target-alpine/release/check_disk
+    dst: /usr/lib/lostping/omniplugins/check_disk
+    file_info: { mode: 0755 }
+  - src: ./target-alpine/release/check_process
+    dst: /usr/lib/lostping/omniplugins/check_process
+    file_info: { mode: 0755 }
+  - src: ./target-alpine/release/check_cluster
+    dst: /usr/lib/lostping/omniplugins/check_cluster
+    file_info: { mode: 0755 }
+  - src: ./target-alpine/release/check_service
+    dst: /usr/lib/lostping/omniplugins/check_service
+    file_info: { mode: 0755 }
+  - src: ./target-alpine/release/check_journal
+    dst: /usr/lib/lostping/omniplugins/check_journal
+    file_info: { mode: 0755 }
+
+  # state files of --incremental; postinstall hands the directory to the monitoring user
+  - dst: /var/lib/lostping/omniplugins
+    type: dir
+    file_info: { mode: 0750 }
+
+  - src: ./icinga2/omniplugins.conf
+    dst: /usr/share/monitoring-plugins-omni/icinga2/omniplugins.conf
+    file_info: { mode: 0644 }
+
+  - src: ./README.md
+    dst: /usr/share/doc/monitoring-plugins-omni/README.md
+    file_info: { mode: 0644 }
+  # upstream changelog: Debian wants it compressed as changelog.gz
+  - src: ./target-alpine/pkg/changelog.gz
+    dst: /usr/share/doc/monitoring-plugins-omni/changelog.gz
+    packager: deb
+    file_info: { mode: 0644 }
+  - src: ./CHANGELOG.md
+    dst: /usr/share/doc/monitoring-plugins-omni/CHANGELOG.md
+    packager: rpm
+    file_info: { mode: 0644 }
+  # one page per check plus the topic pages (all of them, so no link points nowhere)
+  - src: ./docs/*.md
+    dst: /usr/share/doc/monitoring-plugins-omni/docs/
+    file_info: { mode: 0644 }
+  - src: ./docs/scenarios/*.md
+    dst: /usr/share/doc/monitoring-plugins-omni/docs/scenarios/
+    file_info: { mode: 0644 }
+  # Debian: machine-readable copyright, changelog and lintian overrides
+  - src: ./packaging/copyright
+    dst: /usr/share/doc/monitoring-plugins-omni/copyright
+    packager: deb
+    file_info: { mode: 0644 }
+  - src: ./target-alpine/pkg/changelog.Debian.gz
+    dst: /usr/share/doc/monitoring-plugins-omni/changelog.Debian.gz
+    packager: deb
+    file_info: { mode: 0644 }
+  - src: ./packaging/lintian-overrides
+    dst: /usr/share/lintian/overrides/monitoring-plugins-omni
+    packager: deb
+    file_info: { mode: 0644 }
+  # RPM: full license text where rpm expects it
+  - src: ./LICENSE
+    dst: /usr/share/licenses/monitoring-plugins-omni/LICENSE
+    packager: rpm
+    type: license
+    file_info: { mode: 0644 }
+
+scripts:
+  postinstall: ./packaging/postinstall.sh

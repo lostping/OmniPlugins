@@ -1,0 +1,24 @@
+[package]
+name = "check_cluster"
+description = "Monitoring plugin: evaluate the state of one service on several hosts via the Icinga2 API"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+base64 = "0.22"
+clap.workspace = true
+omni-core.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "json"] }
+
+[build-dependencies]
+omni-build.workspace = true
+
+[lints]
+workspace = true

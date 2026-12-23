@@ -1,0 +1,935 @@
+{
+  "plugin": "check_file",
+  "platform": "windows",
+  "version": "1.1.3",
+  "scenarios": [
+    {
+      "id": "count-measure",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data",
+          "exit": 0,
+          "stdout": "OK - 4 files match '*' in C:\\omni\\data | 'count'=4;;;0"
+        }
+      ]
+    },
+    {
+      "id": "count-thresholds",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w 2 -c 5",
+          "exit": 1,
+          "stdout": "WARNING - 4 files match '*' in C:\\omni\\data | 'count'=4;2;5;0"
+        }
+      ]
+    },
+    {
+      "id": "count-critical",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w 1 -c 3",
+          "exit": 2,
+          "stdout": "CRITICAL - 4 files match '*' in C:\\omni\\data | 'count'=4;1;3;0"
+        }
+      ]
+    },
+    {
+      "id": "count-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w 10 -c 20",
+          "exit": 0,
+          "stdout": "OK - 4 files match '*' in C:\\omni\\data | 'count'=4;10;20;0"
+        }
+      ]
+    },
+    {
+      "id": "count-at-least-one",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.csv' -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 files match '*.csv' in C:\\omni\\data | 'count'=0;;1:;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.csv' -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*.csv' in C:\\omni\\data | 'count'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "count-exactly-one",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.lock' -c 1:1",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*.lock' in C:\\omni\\data | 'count'=1;;1:1;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.lock' -c 1:1",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 files match '*.lock' in C:\\omni\\data | 'count'=2;;1:1;0"
+        }
+      ]
+    },
+    {
+      "id": "count-none-allowed",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 files match '*' in C:\\omni\\data | 'count'=0;;0;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -c 0 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 file matches '*' in C:\\omni\\data | 'count'=1;;0;0\nC:\\omni\\data\\failed-order-4711.xml (11ms old)"
+        }
+      ]
+    },
+    {
+      "id": "count-inside-range",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w @3:5",
+          "exit": 1,
+          "stdout": "WARNING - 4 files match '*' in C:\\omni\\data | 'count'=4;@3:5;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data -w @5:9",
+          "exit": 0,
+          "stdout": "OK - 4 files match '*' in C:\\omni\\data | 'count'=4;@5:9;;0"
+        }
+      ]
+    },
+    {
+      "id": "count-between",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w 2:3 -c 1:6",
+          "exit": 1,
+          "stdout": "WARNING - 4 files match '*' in C:\\omni\\data | 'count'=4;2:3;1:6;0"
+        }
+      ]
+    },
+    {
+      "id": "name-pattern",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.xml' --list",
+          "exit": 0,
+          "stdout": "OK - 2 files match '*.xml' in C:\\omni\\data | 'count'=2;;;0\nC:\\omni\\data\\invoice-002.xml (45m old)\nC:\\omni\\data\\invoice-001.xml (5m old)"
+        }
+      ]
+    },
+    {
+      "id": "name-alternatives",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.{xml,json}'",
+          "exit": 0,
+          "stdout": "OK - 3 files match '*.{xml,json}' in C:\\omni\\data | 'count'=3;;;0"
+        }
+      ]
+    },
+    {
+      "id": "name-wildcards",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name 'invoice-00[12].xml' --list",
+          "exit": 0,
+          "stdout": "OK - 2 files match 'invoice-00[12].xml' in C:\\omni\\data | 'count'=2;;;0\nC:\\omni\\data\\invoice-002.xml (45m old)\nC:\\omni\\data\\invoice-001.xml (5m old)"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name 'invoice-00?.*'",
+          "exit": 0,
+          "stdout": "OK - 3 files match 'invoice-00?.*' in C:\\omni\\data | 'count'=3;;;0"
+        }
+      ]
+    },
+    {
+      "id": "name-case",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.XML'",
+          "exit": 0,
+          "stdout": "OK - 2 files match '*.XML' in C:\\omni\\data | 'count'=2;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.XML' --case-sensitive",
+          "exit": 0,
+          "stdout": "OK - 0 files match '*.XML' in C:\\omni\\data | 'count'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "recursive",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.xml' --recursive --list",
+          "exit": 0,
+          "stdout": "OK - 4 files match '*.xml' in C:\\omni\\data | 'count'=4;;;0\nC:\\omni\\data\\archive\\2025\\old.xml (30d old)\nC:\\omni\\data\\archive\\invoice-000.xml (1d old)\nC:\\omni\\data\\invoice-002.xml (45m old)\nC:\\omni\\data\\invoice-001.xml (5m old)"
+        }
+      ]
+    },
+    {
+      "id": "max-depth",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.xml' --recursive --max-depth 2 --list",
+          "exit": 0,
+          "stdout": "OK - 3 files match '*.xml' in C:\\omni\\data | 'count'=3;;;0\nC:\\omni\\data\\archive\\invoice-000.xml (1d old)\nC:\\omni\\data\\invoice-002.xml (45m old)\nC:\\omni\\data\\invoice-001.xml (5m old)"
+        }
+      ]
+    },
+    {
+      "id": "empty-folder",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 files match '*' in C:\\omni\\data | 'count'=0;;0;0"
+        }
+      ]
+    },
+    {
+      "id": "older-than",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 30m -c 0 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 3 files match '*' in C:\\omni\\data | 'count'=3;;0;0\nC:\\omni\\data\\notes.txt (3d old)\nC:\\omni\\data\\invoice-003.json (2h old)\nC:\\omni\\data\\invoice-002.xml (45m old)"
+        }
+      ]
+    },
+    {
+      "id": "older-than-warn",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.xml' --older-than 30m -w 0 -c 1",
+          "exit": 1,
+          "stdout": "WARNING - 1 file matches '*.xml' in C:\\omni\\data | 'count'=1;0;1;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 1h -w 0 -c 1",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 files match '*' in C:\\omni\\data | 'count'=2;0;1;0"
+        }
+      ]
+    },
+    {
+      "id": "newer-than",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --newer-than 1h -c 1:",
+          "exit": 0,
+          "stdout": "OK - 2 files match '*' in C:\\omni\\data | 'count'=2;;1:;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --newer-than 1m -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 files match '*' in C:\\omni\\data | 'count'=0;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "older-and-newer",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 30m --newer-than 1d --list",
+          "exit": 0,
+          "stdout": "OK - 2 files match '*' in C:\\omni\\data | 'count'=2;;;0\nC:\\omni\\data\\invoice-003.json (2h old)\nC:\\omni\\data\\invoice-002.xml (45m old)"
+        }
+      ]
+    },
+    {
+      "id": "larger-than",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --larger-than 1KB -w 0 --list",
+          "exit": 1,
+          "stdout": "WARNING - 2 files match '*' in C:\\omni\\data | 'count'=2;0;;0\nC:\\omni\\data\\invoice-003.json (2h old)\nC:\\omni\\data\\invoice-001.xml (5m old)"
+        }
+      ]
+    },
+    {
+      "id": "smaller-than-empty",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.csv' --smaller-than 1B -c 0 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 file matches '*.csv' in C:\\omni\\data | 'count'=1;;0;0\nC:\\omni\\data\\export-2.csv (11ms old)"
+        }
+      ]
+    },
+    {
+      "id": "size-band",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --recursive --larger-than 500B --smaller-than 1000B --list",
+          "exit": 0,
+          "stdout": "OK - 2 files match '*' in C:\\omni\\data | 'count'=2;;;0\nC:\\omni\\data\\archive\\invoice-000.xml (1d old)\nC:\\omni\\data\\invoice-002.xml (45m old)"
+        }
+      ]
+    },
+    {
+      "id": "on-day",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --on-day -c 1: --list",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in C:\\omni\\data | 'count'=1;;1:;0\nC:\\omni\\data\\today.csv (11ms old)"
+        }
+      ]
+    },
+    {
+      "id": "on-day-yesterday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --on-day --day-offset -1 -c 1: --list",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in C:\\omni\\data | 'count'=1;;1:;0\nC:\\omni\\data\\yesterday.csv (1d old)"
+        }
+      ]
+    },
+    {
+      "id": "time-created",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 1h",
+          "exit": 0,
+          "stdout": "OK - 0 files match '*' in C:\\omni\\data | 'count'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 1h --time created",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in C:\\omni\\data | 'count'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "time-accessed",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 7d --time accessed -w 0 --list",
+          "exit": 1,
+          "stdout": "WARNING - 1 file matches '*' in C:\\omni\\data | 'count'=1;0;;0\nC:\\omni\\data\\forgotten.txt (10d old)"
+        }
+      ]
+    },
+    {
+      "id": "age-oldest",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name 'invoice*' --mode age -w 30m -c 1h",
+          "exit": 2,
+          "stdout": "CRITICAL - oldest of 3 files is 2h old: C:\\omni\\data\\invoice-003.json | 'age'=7200.017s;1800;3600;0 'count'=3;;;0"
+        }
+      ]
+    },
+    {
+      "id": "age-warning",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.xml' --mode age -w 30m -c 1h",
+          "exit": 1,
+          "stdout": "WARNING - oldest of 2 files is 45m old: C:\\omni\\data\\invoice-002.xml | 'age'=2700.017s;1800;3600;0 'count'=2;;;0"
+        }
+      ]
+    },
+    {
+      "id": "age-empty-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode age -w 30m -c 1h",
+          "exit": 0,
+          "stdout": "OK - no files match '*' in C:\\omni\\data | 'count'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "age-empty-warning",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode age -w 30m -c 1h --if-empty warning",
+          "exit": 1,
+          "stdout": "WARNING - no files match '*' in C:\\omni\\data | 'count'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "age-newest",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.log' --mode age --newest -w 15m -c 1h",
+          "exit": 1,
+          "stdout": "WARNING - newest of 2 files is 20m old: C:\\omni\\data\\app-2.log | 'age'=1200.01s;900;3600;0 'count'=2;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.log' --mode age --newest -w 15m -c 1h",
+          "exit": 0,
+          "stdout": "OK - newest of 2 files is 12ms old: C:\\omni\\data\\app-2.log | 'age'=0.012s;900;3600;0 'count'=2;;;0"
+        }
+      ]
+    },
+    {
+      "id": "age-newest-empty",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.log' --mode age --newest -c 1h",
+          "exit": 2,
+          "stdout": "CRITICAL - no files match '*.log' in C:\\omni\\data | 'count'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.log' --mode age --newest -c 1h --if-empty ok",
+          "exit": 0,
+          "stdout": "OK - no files match '*.log' in C:\\omni\\data | 'count'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "age-list",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode age -w 1d -c 7d --list",
+          "exit": 1,
+          "stdout": "WARNING - oldest of 4 files is 3d old: C:\\omni\\data\\notes.txt | 'age'=259200.013s;86400;604800;0 'count'=4;;;0\nC:\\omni\\data\\notes.txt (3d old)\nC:\\omni\\data\\invoice-003.json (2h old)\nC:\\omni\\data\\invoice-002.xml (45m old)\nC:\\omni\\data\\invoice-001.xml (5m old)"
+        }
+      ]
+    },
+    {
+      "id": "age-future",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode age -c 1h",
+          "exit": 0,
+          "stdout": "OK - oldest of 1 file is 0s old: C:\\omni\\data\\future.txt | 'age'=0s;;3600;0 'count'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "size-largest",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode size -w 10KB -c 1MB",
+          "exit": 1,
+          "stdout": "WARNING - largest of 4 files is 14.65 KiB: C:\\omni\\data\\invoice-003.json | 'size'=15000B;10000;1000000;0 'count'=4;;;0"
+        }
+      ]
+    },
+    {
+      "id": "size-list",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.xml' --mode size -c 1MB --list",
+          "exit": 0,
+          "stdout": "OK - largest of 2 files is 1.17 KiB: C:\\omni\\data\\invoice-001.xml | 'size'=1200B;;1000000;0 'count'=2;;;0\nC:\\omni\\data\\invoice-002.xml (45m old, 800 B)\nC:\\omni\\data\\invoice-001.xml (5m old, 1.17 KiB)"
+        }
+      ]
+    },
+    {
+      "id": "size-binary-units",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode size -c 14KiB",
+          "exit": 2,
+          "stdout": "CRITICAL - largest of 4 files is 14.65 KiB: C:\\omni\\data\\invoice-003.json | 'size'=15000B;;14336;0 'count'=4;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --mode size -c 15KB",
+          "exit": 0,
+          "stdout": "OK - largest of 4 files is 14.65 KiB: C:\\omni\\data\\invoice-003.json | 'size'=15000B;;15000;0 'count'=4;;;0"
+        }
+      ]
+    },
+    {
+      "id": "size-ambiguous",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode size -c 10G",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid threshold range '10G': end '10G': invalid size unit 'G' in '10G' (ambiguous: use GB for 1000-based or GiB for 1024-based)"
+        }
+      ]
+    },
+    {
+      "id": "size-empty",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode size -c 1MB",
+          "exit": 0,
+          "stdout": "OK - no files match '*' in C:\\omni\\data | 'count'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --mode size -c 1MB --if-empty critical",
+          "exit": 2,
+          "stdout": "CRITICAL - no files match '*' in C:\\omni\\data | 'count'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "dirsize-total",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode dirsize -w 10KB -c 100KB",
+          "exit": 1,
+          "stdout": "WARNING - total size 18.01 KiB of 6 files matching '*' in C:\\omni\\data | 'size'=18440B;10000;100000;0 'count'=6;;;0"
+        }
+      ]
+    },
+    {
+      "id": "dirsize-depth",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode dirsize --max-depth 1",
+          "exit": 0,
+          "stdout": "OK - total size 16.64 KiB of 4 files matching '*' in C:\\omni\\data | 'size'=17040B;;;0 'count'=4;;;0"
+        }
+      ]
+    },
+    {
+      "id": "dirsize-name",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.xml' --mode dirsize",
+          "exit": 0,
+          "stdout": "OK - total size 3.32 KiB of 4 files matching '*.xml' in C:\\omni\\data | 'size'=3400B;;;0 'count'=4;;;0"
+        }
+      ]
+    },
+    {
+      "id": "dirsize-minimum",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode dirsize -c 1MB:",
+          "exit": 2,
+          "stdout": "CRITICAL - total size 18.01 KiB of 6 files matching '*' in C:\\omni\\data | 'size'=18440B;;1000000:;0 'count'=6;;;0"
+        }
+      ]
+    },
+    {
+      "id": "dirs-count",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --dirs -w 2 -c 10",
+          "exit": 1,
+          "stdout": "WARNING - 3 directories match '*' in C:\\omni\\data | 'count'=3;2;10;0"
+        }
+      ]
+    },
+    {
+      "id": "dirs-older",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --dirs --older-than 2h -c 0 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 2 directories match '*' in C:\\omni\\data | 'count'=2;;0;0\nC:\\omni\\data\\job-19 (4h old)\nC:\\omni\\data\\job-18 (3h old)"
+        }
+      ]
+    },
+    {
+      "id": "dirs-size",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --dirs --mode size -w 4KB --list",
+          "exit": 1,
+          "stdout": "WARNING - largest of 3 directories is 4.88 KiB: C:\\omni\\data\\job-18 | 'size'=5000B;4000;;0 'count'=3;;;0\nC:\\omni\\data\\job-19 (4h old, 0 B)\nC:\\omni\\data\\job-18 (3h old, 4.88 KiB)\nC:\\omni\\data\\job-17 (10m old, 1.95 KiB)"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-today",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name 'app_{yyyy-MM-dd}.log' --mode age --newest -w 10m -c 30m",
+          "exit": 0,
+          "stdout": "OK - newest of 1 file is 5m old: C:\\omni\\data\\app_2026-12-23.log | 'age'=300.01s;600;1800;0 'count'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-missing",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name 'app_{yyyy-MM-dd}.log' -c 1:",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 files match 'app_2026-12-23.log' in C:\\omni\\data | 'count'=0;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-yesterday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path 'C:\\omni\\data\\{yyyy}\\{MM}' --name 'db_{yyyy-MM-dd}.dump' --day-offset -1 -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 file matches 'db_2026-12-22.dump' in C:\\omni\\data\\2026\\12 | 'count'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-week",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path 'C:\\omni\\data\\KW{KW}' --name 'Weekly[S]Report*.pdf' -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 file matches 'Weekly Report*.pdf' in C:\\omni\\data\\KW52 | 'count'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-names",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name 'sales-{MMM}-{ddd}.csv' -c 1:",
+          "exit": 0,
+          "stdout": "OK - 1 file matches 'sales-Dec-Wed.csv' in C:\\omni\\data | 'count'=1;;1:;0"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-unknown",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name 'app_{yyyy-MM-tt}.log'",
+          "exit": 3,
+          "stdout": "UNKNOWN - placeholder '{yyyy-MM-tt}' in 'app_{yyyy-MM-tt}.log': unknown token 'tt' (use yyyy, yy, MMMM, MMM, MM, M, dddd, ddd, dd, d, HH, H, hh, h, mm, m, ss, s or KW)"
+        }
+      ]
+    },
+    {
+      "id": "incremental-first",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.dmp' --incremental --state-file C:\\omni\\state.json -c 0",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching file ('*.dmp' in C:\\omni\\data, first run) | 'count'=1;;0;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.dmp' --incremental --state-file C:\\omni\\state.json -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 new matching files ('*.dmp' in C:\\omni\\data, since last run) | 'count'=0;;0;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.dmp' --incremental --state-file C:\\omni\\state.json -c 0 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching file ('*.dmp' in C:\\omni\\data, since last run) | 'count'=1;;0;0 'new'=1;;;0\nC:\\omni\\data\\crash-2.dmp (10ms old)"
+        }
+      ]
+    },
+    {
+      "id": "incremental-recreated",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 1 new matching file ('*' in C:\\omni\\data, first run) | 'count'=1;;;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching files ('*' in C:\\omni\\data, since last run) | 'count'=0;;;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 0 new matching files ('*' in C:\\omni\\data, since last run) | 'count'=0;;;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --incremental --state-file C:\\omni\\state.json",
+          "exit": 0,
+          "stdout": "OK - 1 new matching file ('*' in C:\\omni\\data, since last run) | 'count'=1;;;0 'new'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-hold",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.dmp' --incremental --hold 10s --state-file C:\\omni\\state.json -c 0",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching file in the last 10s (1 new) ('*.dmp' in C:\\omni\\data, first run) | 'count'=1;;0;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.dmp' --incremental --hold 10s --state-file C:\\omni\\state.json -c 0",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 matching file in the last 10s (0 new) ('*.dmp' in C:\\omni\\data, since last run), newest: C:\\omni\\data\\crash-1.dmp | 'count'=1;;0;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --name '*.dmp' --incremental --hold 10s --state-file C:\\omni\\state.json -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 matching files in the last 10s (0 new) ('*.dmp' in C:\\omni\\data, since last run) | 'count'=0;;0;0 'new'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-filter",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 2s --incremental --state-file C:\\omni\\state.json -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 new matching files ('*' in C:\\omni\\data, first run) | 'count'=0;;0;0 'new'=0;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 2s --incremental --state-file C:\\omni\\state.json -c 0 --list",
+          "exit": 2,
+          "stdout": "CRITICAL - 1 new matching file ('*' in C:\\omni\\data, since last run) | 'count'=1;;0;0 'new'=1;;;0\nC:\\omni\\data\\order.xml (3s old)"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 2s --incremental --state-file C:\\omni\\state.json -c 0",
+          "exit": 0,
+          "stdout": "OK - 0 new matching files ('*' in C:\\omni\\data, since last run) | 'count'=0;;0;0 'new'=0;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-first-run-limit",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --recursive --newer-than 1h --incremental --state-file C:\\omni\\state.json -c 10",
+          "exit": 0,
+          "stdout": "OK - 2 new matching files ('*' in C:\\omni\\data, first run) | 'count'=2;;10;0 'new'=2;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-age",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode age --incremental --state-file C:\\omni\\state.json -c 1h",
+          "exit": 0,
+          "stdout": "OK - oldest of 1 new file is 11ms old: C:\\omni\\data\\a.xml (first run) | 'age'=0.012s;;3600;0 'count'=1;;;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --mode age --incremental --state-file C:\\omni\\state.json -c 1h",
+          "exit": 2,
+          "stdout": "CRITICAL - oldest of 1 new file is 3h old: C:\\omni\\data\\late.xml (since last run) | 'age'=10800.011s;;3600;0 'count'=1;;;0 'new'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-size",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode size --incremental --state-file C:\\omni\\state.json -c 1KB",
+          "exit": 0,
+          "stdout": "OK - largest of 1 new file is 100 B: C:\\omni\\data\\small.bin (first run) | 'size'=100B;;1000;0 'count'=1;;;0 'new'=1;;;0"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --mode size --incremental --state-file C:\\omni\\state.json -c 1KB",
+          "exit": 2,
+          "stdout": "CRITICAL - largest of 1 new file is 4.88 KiB: C:\\omni\\data\\huge.bin (since last run) | 'size'=5000B;;1000;0 'count'=1;;;0 'new'=1;;;0"
+        }
+      ]
+    },
+    {
+      "id": "incremental-hold-mode",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode age --incremental --hold 1h --state-file C:\\omni\\state.json",
+          "exit": 3,
+          "stdout": "UNKNOWN - --hold is only valid with --mode count"
+        }
+      ]
+    },
+    {
+      "id": "missing-dir",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path 'C:\\omni\\data\\gone' -c 0",
+          "exit": 2,
+          "stdout": "CRITICAL - directory not found: C:\\omni\\data\\gone"
+        }
+      ]
+    },
+    {
+      "id": "missing-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path 'C:\\omni\\data\\gone' -c 0 --missing-ok",
+          "exit": 0,
+          "stdout": "OK - directory not found: C:\\omni\\data\\gone"
+        }
+      ]
+    },
+    {
+      "id": "path-is-file",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path 'C:\\omni\\data\\notes.txt'",
+          "exit": 3,
+          "stdout": "UNKNOWN - 'C:\\omni\\data\\notes.txt' is not a directory"
+        }
+      ]
+    },
+    {
+      "id": "unreadable-default",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --recursive -c 10",
+          "exit": 1,
+          "stdout": "WARNING - 1 file matches '*' in C:\\omni\\data, 1 unreadable entry | 'count'=1;;10;0 'errors'=1;;;0\nerror: C:\\omni\\data\\locked: Zugriff verweigert (os error 5)"
+        }
+      ]
+    },
+    {
+      "id": "unreadable-ok",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --recursive -c 10 --on-error ok",
+          "exit": 0,
+          "stdout": "OK - 1 file matches '*' in C:\\omni\\data, 1 unreadable entry | 'count'=1;;10;0 'errors'=1;;;0\nerror: C:\\omni\\data\\locked: Zugriff verweigert (os error 5)"
+        }
+      ]
+    },
+    {
+      "id": "unreadable-critical",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --recursive -c 10 --on-error critical",
+          "exit": 2,
+          "stdout": "CRITICAL - 0 files match '*' in C:\\omni\\data, 1 unreadable entry | 'count'=0;;10;0 'errors'=1;;;0\nerror: C:\\omni\\data\\locked: Zugriff verweigert (os error 5)"
+        }
+      ]
+    },
+    {
+      "id": "usage-no-path",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file -c 0",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: the following required arguments were not provided:\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "usage-bad-duration",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 30x",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid --older-than: invalid duration unit 'x' in '30x' (use ms, s, m, h, d, w)"
+        }
+      ]
+    },
+    {
+      "id": "usage-bad-range",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data -w 5:2",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid threshold range '5:2': start is greater than end"
+        }
+      ]
+    },
+    {
+      "id": "usage-bad-mode",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --mode biggest",
+          "exit": 3,
+          "stdout": "UNKNOWN - invalid arguments: invalid value 'biggest' for '--mode <MODE>'\nuse --help for usage"
+        }
+      ]
+    },
+    {
+      "id": "skip-weekday",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 30m -c 0 --skip-weekday Wed",
+          "exit": 0,
+          "stdout": "OK - check suppressed on Wed"
+        }
+      ]
+    },
+    {
+      "id": "only-between",
+      "passed": true,
+      "checks": [
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 30m -c 0 --only-between 19:57-21:57",
+          "exit": 0,
+          "stdout": "OK - check suppressed outside of 19:57-21:57"
+        },
+        {
+          "command": "check_file --path C:\\omni\\data --older-than 30m -c 0 --only-between 21:57-23:57",
+          "exit": 2,
+          "stdout": "CRITICAL - 3 files match '*' in C:\\omni\\data | 'count'=3;;0;0"
+        }
+      ]
+    }
+  ]
+}
